@@ -2,6 +2,9 @@ export interface DayWeather {
   highC: number;
   lowC: number;
   rainChance: number;
+  snow: boolean;
+  windKmh: number;
+  uv: number;
   /** Feels-like temperature to dress for: closer to the day's high, since most people are out in daytime. */
   dressForC: number;
 }
@@ -11,6 +14,7 @@ export interface Place {
   latitude: number;
   longitude: number;
   timezone: string;
+  country: string | null;
 }
 
 interface ForecastJson {
@@ -19,6 +23,9 @@ interface ForecastJson {
     apparent_temperature_max: (number | null)[];
     apparent_temperature_min: (number | null)[];
     precipitation_probability_max: (number | null)[];
+    snowfall_sum?: (number | null)[];
+    wind_speed_10m_max?: (number | null)[];
+    uv_index_max?: (number | null)[];
   };
 }
 
@@ -32,6 +39,9 @@ export function parseForecast(json: ForecastJson): Map<string, DayWeather> {
       highC,
       lowC,
       rainChance: json.daily!.precipitation_probability_max[i] ?? 0,
+      snow: (json.daily!.snowfall_sum?.[i] ?? 0) >= 1,
+      windKmh: json.daily!.wind_speed_10m_max?.[i] ?? 0,
+      uv: json.daily!.uv_index_max?.[i] ?? 0,
       dressForC: highC * 0.7 + lowC * 0.3,
     });
   });
@@ -45,7 +55,7 @@ export async function getForecast(latitude: number, longitude: number, timezone:
     longitude: longitude.toFixed(2),
     timezone,
     forecast_days: "8",
-    daily: "apparent_temperature_max,apparent_temperature_min,precipitation_probability_max",
+    daily: "apparent_temperature_max,apparent_temperature_min,precipitation_probability_max,snowfall_sum,wind_speed_10m_max,uv_index_max",
   });
   try {
     const res = await fetch(`https://api.open-meteo.com/v1/forecast?${params}`, {
@@ -71,5 +81,6 @@ export async function findPlace(query: string): Promise<Place | null> {
     latitude: hit.latitude,
     longitude: hit.longitude,
     timezone: hit.timezone ?? "UTC",
+    country: hit.country_code ?? null,
   };
 }

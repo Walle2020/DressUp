@@ -13,11 +13,14 @@ export default async function Edit({ params }: { params: Promise<{ id: string }>
   if (!garment) notFound();
   const times = (await getWears(user.id, "2000-01-01")).filter((w) => w.garmentIds.includes(id)).length;
   return (
-    <div className="edit">
+    <div className="edit wide page">
       <div className="portrait"><GarmentArt {...garment} /></div>
       <div>
         <h1>{garment.name}</h1>
-        <p>{times ? `Chosen ${times} ${times === 1 ? "time" : "times"}.` : "Not chosen yet."}</p>
+        <p className="soft">
+          {times ? `Worn ${times} ${times === 1 ? "time" : "times"} since you started using DressUp.` : "Not worn yet since you started using DressUp."}
+          {garment.seen > 0 && ` Spotted in ${garment.seen} of your photos.`}
+        </p>
         <GarmentFields garment={garment} />
         <p><ActionButton className="button quiet" action={removeGarment.bind(null, id)} confirm={`Remove ${garment.name} from your wardrobe?`}>Remove from wardrobe</ActionButton></p>
       </div>

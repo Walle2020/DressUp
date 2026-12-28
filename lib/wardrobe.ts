@@ -58,6 +58,10 @@ export const COLORS = {
 export type Color = keyof typeof COLORS;
 export const COLOR_KEYS = Object.keys(COLORS) as [Color, ...Color[]];
 
+export const PATTERNS = { plain: "Plain", striped: "Striped", checked: "Checked", floral: "Floral", graphic: "Graphic print" } as const;
+export type Pattern = keyof typeof PATTERNS;
+export const PATTERN_KEYS = Object.keys(PATTERNS) as [Pattern, ...Pattern[]];
+
 export const FORMALITY_LABELS: Record<number, string> = {
   1: "Very casual",
   2: "Casual",
@@ -75,9 +79,11 @@ export interface Piece {
   warmth: number;
   formality: number;
   waterproof: boolean;
+  pattern?: Pattern;
 }
 
 export const slotOf = (p: { kind: Kind }): Slot => KINDS[p.kind].slot;
 
 export const isKind = (v: unknown): v is Kind => typeof v === "string" && Object.hasOwn(KINDS, v);
+export const isPattern = (v: unknown): v is Pattern => typeof v === "string" && Object.hasOwn(PATTERNS, v);
 export const isColor = (v: unknown): v is Color => typeof v === "string" && Object.hasOwn(COLORS, v);

@@ -1,11 +1,20 @@
-import { COLORS, KINDS, slotOf, type Piece, type Slot } from "@/lib/wardrobe";
+import { COLORS, KINDS, slotOf, type Kind, type Piece, type Slot } from "@/lib/wardrobe";
 
 export interface DayContext {
   /** What the day feels like while you are out, in Celsius. */
   tempC: number;
   rain: boolean;
+  snow?: boolean;
   /** Target formality, 1 (very casual) to 5 (formal). */
   formality: number;
+  /** Extra cost for kinds that suit the occasion badly, such as jeans for a hike. */
+  avoid?: Partial<Record<Kind, number>>;
+  /** Someone who likes colour does not mind two at once. */
+  colorful?: boolean;
+  /** Garments turned down before, with how strongly to avoid each. */
+  disliked?: Record<string, number>;
+  /** Combinations turned down before. */
+  clashes?: { ids: string[]; cost: number }[];
 }
 
 export interface WearRecord {
@@ -42,7 +51,7 @@ function formalityCost(piece: Piece, target: number): number {
 }
 
 function weatherCost(piece: Piece, ctx: DayContext): number {
-  let cost = 0;
+  let cost = (ctx.avoid?.[piece.kind] ?? 0) + (ctx.disliked?.[piece.id] ?? 0);
   if (piece.kind === "shorts" && ctx.tempC < 20) cost += (20 - ctx.tempC) * 0.6;
   if (["jeans", "trousers"].includes(piece.kind) && ctx.tempC > 26) cost += (ctx.tempC - 26) * 0.3;
   if (piece.kind === "coat" && ctx.tempC > 14) cost += (ctx.tempC - 14) * 0.5;
@@ -50,6 +59,7 @@ function weatherCost(piece: Piece, ctx: DayContext): number {
   if (piece.kind === "sandals" && (ctx.tempC < 20 || ctx.rain)) cost += 5;
   if (piece.kind === "boots" && ctx.tempC > 24) cost += 3;
   const slot = slotOf(piece);
+  if (ctx.snow && slot === "shoes" && piece.kind !== "boots") cost += piece.kind === "sandals" ? 8 : 2.5;
   if (ctx.rain && slot === "shoes" && !piece.waterproof) cost += piece.kind === "boots" ? 0.5 : 1.2;
   if (ctx.rain && slot === "outer" && !piece.waterproof) cost += 1.2;
   return cost;
@@ -74,6 +84,9 @@ export function colorCost(pieces: Piece[]): number {
   const families = new Set(pieces.map((p) => COLORS[p.color].family).filter((f) => f !== null));
   let cost = families.size <= 1 ? 0 : (families.size - 1) * 1.8;
   if (families.has("red") && families.has("green")) cost += 1.5;
+  // One pattern is interesting. Two compete.
+  const patterned = pieces.filter((p) => p.pattern && p.pattern !== "plain" && slotOf(p) !== "outer").length;
+  if (patterned > 1) cost += (patterned - 1) * 2;
   const bottom = pieces.find((p) => slotOf(p) === "bottom");
   const top = pieces.find((p) => slotOf(p) === "top");
   const layer = pieces.find((p) => slotOf(p) === "layer");
@@ -105,7 +118,10 @@ export function scoreOutfit(pieces: Piece[], ctx: DayContext, history: WearRecor
   if (outer) cost += formalityCost(outer, ctx.formality) * 0.25;
   cost += pieces.reduce((sum, p) => sum + weatherCost(p, ctx) + repeatCost(p, history), 0);
   cost += Math.abs(warmthGap) * (warmthGap < 0 ? 1.1 : 0.9);
-  cost += colorCost(pieces);
+  cost += colorCost(pieces) * (ctx.colorful ? 0.4 : 1);
+  for (const clash of ctx.clashes ?? []) {
+    if (clash.ids.every((id) => pieces.some((p) => p.id === id))) cost += clash.cost;
+  }
   if (!slots.has("shoes")) cost += 2;
   if (ctx.rain && !pieces.some((p) => slotOf(p) === "outer")) cost += 1.5;
   return 10 - cost + provenPairBonus(pieces, history);
@@ -114,15 +130,17 @@ export function scoreOutfit(pieces: Piece[], ctx: DayContext, history: WearRecor
 const KEEP: Record<Exclude<Slot, "accessory" | "special">, number> = {
   top: 9, dress: 6, bottom: 7, layer: 5, outer: 4, shoes: 5,
 };
+/** Enough to judge how useful a new piece would be, which means ranking hundreds of times. */
+export const KEEP_FEW: typeof KEEP = { top: 5, dress: 3, bottom: 4, layer: 3, outer: 2, shoes: 3 };
 
 /** Best few per slot on their own merits, so a 300-item wardrobe stays fast to combine. */
-function shortlist(pieces: Piece[], slot: keyof typeof KEEP, ctx: DayContext, history: WearRecord[]): Piece[] {
+function shortlist(pieces: Piece[], slot: keyof typeof KEEP, ctx: DayContext, history: WearRecord[], keep: number): Piece[] {
   const solo = (p: Piece) => formalityCost(p, ctx.formality) + weatherCost(p, ctx) + repeatCost(p, history);
   return pieces
     .filter((p) => slotOf(p) === slot)
     .map((p) => ({ p, cost: solo(p) }))
     .sort((a, b) => a.cost - b.cost)
-    .slice(0, KEEP[slot])
+    .slice(0, keep)
     .map(({ p }) => p);
 }
 
@@ -131,9 +149,10 @@ export function rankOutfits(
   ctx: DayContext,
   history: WearRecord[] = [],
   mustInclude?: Piece,
+  keep = KEEP,
 ): Outfit[] {
   const pick = (slot: keyof typeof KEEP) =>
-    mustInclude && slotOf(mustInclude) === slot ? [mustInclude] : shortlist(wardrobe, slot, ctx, history);
+    mustInclude && slotOf(mustInclude) === slot ? [mustInclude] : shortlist(wardrobe, slot, ctx, history, keep[slot]);
   const optional = (slot: "layer" | "outer"): (Piece | null)[] =>
     mustInclude && slotOf(mustInclude) === slot ? [mustInclude] : [null, ...pick(slot)];
 
@@ -159,6 +178,9 @@ export const GOOD_ENOUGH = 5;
 
 const mainPieces = (o: Outfit) => o.pieces.filter((p) => ["top", "dress"].includes(slotOf(p))).map((p) => p.id);
 
+/** How much it dulls a second option to reuse a piece. A sweater hides the shirt under it, so it counts most. */
+const SHARED: Partial<Record<Slot, number>> = { layer: 2.6, bottom: 1, shoes: 0.4, outer: 0.3 };
+
 /** The best outfit, then the best one that is clearly different from those already chosen. */
 export function suggest(wardrobe: Piece[], ctx: DayContext, history: WearRecord[] = [], count = 2): Outfit[] {
   const ranked = rankOutfits(wardrobe, ctx, history);
@@ -170,8 +192,7 @@ export function suggest(wardrobe: Piece[], ctx: DayContext, history: WearRecord[
     let bestValue = -Infinity;
     for (const o of ranked) {
       if (mainPieces(o).some((id) => usedMain.has(id))) continue;
-      const shared = o.pieces.filter((p) => used.has(p.id) && ["layer", "bottom"].includes(slotOf(p))).length;
-      const value = o.score - shared * 0.8;
+      const value = o.score - o.pieces.reduce((sum, p) => sum + (used.has(p.id) ? (SHARED[slotOf(p)] ?? 0) : 0), 0);
       if (value > bestValue) [best, bestValue] = [o, value];
     }
     if (!best) break;
@@ -192,11 +213,7 @@ export function explain(outfit: Outfit, ctx: DayContext, history: WearRecord[]):
 
   if (ctx.rain) {
     const dry = pieces.filter((p) => p.waterproof);
-    reasons.push(
-      dry.length
-        ? `Ready for rain: ${dry.map((p) => p.name.toLowerCase()).join(" and ")}.`
-        : "Rain is likely and nothing here is waterproof. Take an umbrella.",
-    );
+    reasons.push(dry.length ? `Ready for rain: ${dry.map((p) => p.name.toLowerCase()).join(" and ")}.` : "Rain is likely and nothing here is waterproof.");
   }
 
   const least = pieces.reduce((a, b) => (a.formality < b.formality ? a : b));

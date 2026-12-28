@@ -15,6 +15,20 @@
       "when": 1798478275390,
       "tag": "0001_returns",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1798483584126,
+      "tag": "0002_person_and_photos",
+      "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1798484038964,
+      "tag": "0003_learning_and_shopping",
+      "breakpoints": true
     }
   ]
 }

@@ -1,24 +1,29 @@
 "use server";
 
 import { randomUUID } from "node:crypto";
-import { and, eq, inArray } from "drizzle-orm";
+import { and, eq, inArray, notInArray } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { requireUser } from "@/lib/auth";
 import { getGarments, getImportHistory, getProfile } from "@/lib/data";
 import { isDay, isTimezone } from "@/lib/dates";
+import { BASICS } from "@/lib/basics";
 import { getDb, schema } from "@/lib/db";
 import type { Garment } from "@/lib/db/schema";
 import { trustedImage } from "@/lib/email";
 import { canUseAi } from "@/lib/env";
-import { extractFromPhoto, extractFromReceipt, type ExtractedItem, type ExtractedReceiptItem } from "@/lib/extract";
+import { extractFromReceipt, type ExtractedItem, type ExtractedReceiptItem } from "@/lib/extract";
 import { GoogleAccessError, listReceipts } from "@/lib/google";
+import { isAgeRange, isSpend, isStyle } from "@/lib/person";
 import { reconcile } from "@/lib/receipts";
 import { SAMPLE } from "@/lib/sample";
+import { STAPLES } from "@/lib/stylist/gaps";
+import { isReason } from "@/lib/stylist/learn";
+import { isOccasion } from "@/lib/stylist/occasion";
 import { findPlace } from "@/lib/stylist/weather";
-import { isColor, isKind, KINDS } from "@/lib/wardrobe";
+import { isColor, isKind, isPattern, KINDS } from "@/lib/wardrobe";
 
-const { garment, importedEmail, profile, wear } = schema;
+const { garment, importedEmail, profile, verdict, wear } = schema;
 type NewGarment = typeof garment.$inferInsert;
 
 const refresh = () => revalidatePath("/", "layout");
@@ -42,6 +47,9 @@ export async function loadSample() {
       })),
     );
   }
+  // The sample is for looking around, so it skips the questions.
+  await getProfile(user.id);
+  await db.update(profile).set({ onboarded: true }).where(eq(profile.userId, user.id));
   refresh();
 }
 
@@ -69,6 +77,10 @@ export async function saveSettings(_: FormState, form: FormData): Promise<FormSt
   const units = form.get("units") === "C" ? "C" : "F";
   const shop = form.get("shopFor");
   const shopFor = shop === "men" || shop === "women" ? shop : "all";
+  const runs = form.get("runs");
+  const age = form.get("ageRange");
+  const style = form.get("style");
+  const spend = form.get("spend");
 
   let place = {};
   let error: string | undefined;
@@ -84,10 +96,22 @@ export async function saveSettings(_: FormState, form: FormData): Promise<FormSt
   }
   await (await getDb())
     .update(profile)
-    .set({ units, shopFor, workFormality: workFormality >= 1 && workFormality <= 5 ? Math.round(workFormality) : 3, ...place })
+    .set({
+      units,
+      shopFor,
+      ageRange: isAgeRange(age) ? age : null,
+      style: isStyle(style) ? style : null,
+      spend: isSpend(spend) ? spend : null,
+      runs: runs === "cold" || runs === "hot" ? runs : "average",
+      onboarded: true,
+      workFormality: workFormality >= 1 && workFormality <= 5 ? Math.round(workFormality) : 3,
+      ...place,
+    })
     .where(eq(profile.userId, user.id));
   refresh();
-  return error ? { error } : { saved: "Settings saved" };
+  if (error) return { error };
+  if (form.get("next") === "add") redirect("/wardrobe/add");
+  return { saved: "Settings saved" };
 }
 
 export async function saveGarment(_: FormState, form: FormData): Promise<FormState> {
@@ -111,6 +135,7 @@ export async function saveGarment(_: FormState, form: FormData): Promise<FormSta
     warmth: number("warmth", 0, 5, KINDS[kind].warmth),
     formality: number("formality", 1, 5, KINDS[kind].formality),
     waterproof: form.get("waterproof") === "on",
+    pattern: isPattern(form.get("pattern")) ? (form.get("pattern") as Garment["pattern"]) : ("plain" as const),
   };
   const db = await getDb();
   if (id) await db.update(garment).set(values).where(and(eq(garment.id, id), eq(garment.userId, user.id)));
@@ -126,14 +151,65 @@ export async function removeGarment(id: string) {
   redirect("/wardrobe");
 }
 
-/** Keeps the chosen imports. "Not mine" deletes the item; the email stays marked as read. */
-export async function reviewGarments(ids: string[], keep: boolean) {
+/** Settles the imports that were on screen: ticked ones are kept, the rest removed. */
+export async function finishReview(form: FormData) {
   const user = await requireUser();
-  if (!Array.isArray(ids) || !ids.length) return;
-  const mine = and(eq(garment.userId, user.id), eq(garment.status, "review"), inArray(garment.id, ids.map(String)));
+  const shown = form.getAll("shown").map(String);
+  const keep = form.getAll("keep").map(String).filter((id) => shown.includes(id));
+  if (!shown.length) return;
+  const waiting = and(eq(garment.userId, user.id), eq(garment.status, "review"));
+  await (await getDb()).transaction(async (tx) => {
+    // Imports that arrived after the page was opened are not in `shown`, so they stay for next time.
+    await tx.delete(garment).where(and(waiting, inArray(garment.id, shown), keep.length ? notInArray(garment.id, keep) : undefined));
+    if (keep.length) await tx.update(garment).set({ status: "owned" }).where(and(waiting, inArray(garment.id, keep)));
+  });
+  refresh();
+  redirect("/wardrobe");
+}
+
+export async function addBasics(form: FormData) {
+  const user = await requireUser();
+  const wanted = new Set(form.getAll("basic").map(String));
+  const owned = new Set((await getGarments(user.id)).map((g) => g.name));
+  const rows = BASICS.flatMap(([, items]) => items).filter((b) => wanted.has(b.name) && !owned.has(b.name));
+  if (rows.length) {
+    await (await getDb()).insert(garment).values(rows.map((b): NewGarment => ({
+      id: randomUUID(), userId: user.id, name: b.name, kind: b.kind, color: b.color,
+      warmth: b.warmth ?? KINDS[b.kind].warmth, formality: b.formality ?? KINDS[b.kind].formality, waterproof: b.waterproof ?? false,
+      source: "manual", status: "owned",
+    })));
+  }
+  refresh();
+  redirect("/wardrobe");
+}
+
+/** For a suggestion that turns out to be in the wardrobe already, just not catalogued. */
+export async function ownStaple(name: string) {
+  const user = await requireUser();
+  const s = STAPLES.find((x) => x.name === name);
+  if (!s) return;
+  await (await getDb()).insert(garment).values({
+    id: randomUUID(), userId: user.id, name: s.name, kind: s.kind, color: s.color, pattern: s.pattern ?? "plain",
+    warmth: s.warmth ?? KINDS[s.kind].warmth, formality: s.formality ?? KINDS[s.kind].formality, waterproof: s.waterproof ?? false,
+    source: "manual", status: "owned",
+  });
+  refresh();
+}
+
+/** Stores the small crops the browser cut from its own copy of the photos. */
+export async function savePictures(pictures: { id: string; image: string }[]) {
+  const user = await requireUser();
+  if (!Array.isArray(pictures)) return;
   const db = await getDb();
-  if (keep) await db.update(garment).set({ status: "owned" }).where(mine);
-  else await db.delete(garment).where(mine);
+  for (const { id, image } of pictures.slice(0, 60)) {
+    if (typeof image !== "string" || image.length > 160_000 || !/^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(image)) continue;
+    await db.update(garment).set({ imageUrl: image }).where(and(eq(garment.id, String(id)), eq(garment.userId, user.id)));
+  }
+}
+
+/** Refreshes the pages once a run of photo batches is over. */
+export async function photosDone() {
+  await requireUser();
   refresh();
 }
 
@@ -146,9 +222,9 @@ async function saveImport(
   const today = new Date().toISOString().slice(0, 10);
   const { add, flag, drop } = reconcile(known, items, day ?? today, day !== null);
   const rows = add.map(({ item, status, purchasedOn, returnedOn }): NewGarment => {
-    const { name, brand, kind, color, warmth, formality, waterproof, product, shade, orderNumber } = item;
+    const { name, brand, kind, color, pattern, warmth, formality, waterproof, product, shade, orderNumber } = item;
     return {
-      id: randomUUID(), userId, name, brand, kind, color, warmth, formality, waterproof, product, shade, orderNumber,
+      id: randomUUID(), userId, name, brand, kind, color, pattern, warmth, formality, waterproof, product, shade, orderNumber,
       imageUrl: details.image(item), source: details.source, status, purchasedOn, returnedOn,
     };
   });
@@ -227,30 +303,13 @@ export async function importReceiptText(text: string): Promise<ImportResult> {
   if (!canUseAi(user)) return { error: AI_OFF };
   const receipt = String(text).trim().slice(0, 16_000);
   if (receipt.length < 20) return { error: "Paste the whole receipt, including the item names." };
-  return importOne(user.id, "receipt", () => extractFromReceipt(receipt), null);
-}
-
-export async function importPhoto(photoBase64: string, thumbnail: string): Promise<ImportResult> {
-  const user = await requireUser();
-  if (!canUseAi(user)) return { error: AI_OFF };
-  const validThumb = /^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(thumbnail) && thumbnail.length < 120_000;
-  if (!/^[A-Za-z0-9+/=]+$/.test(photoBase64) || !validThumb) return { error: "That photo could not be read. Try a different one." };
-  return importOne(user.id, "photo", async () => {
-    const items = await extractFromPhoto(photoBase64);
-    return items.map((i) => ({ ...i, product: null, shade: null, orderNumber: null, returned: false }));
-  }, thumbnail);
-}
-
-async function importOne(
-  userId: string, source: "receipt" | "photo", extract: () => Promise<ExtractedReceiptItem[]>, image: string | null,
-): Promise<ImportResult> {
   try {
-    const items = await extract();
-    const saved = await saveImport(userId, await getImportHistory(userId), items, null, { source, image: () => image });
+    const items = await extractFromReceipt(receipt);
+    const saved = await saveImport(user.id, await getImportHistory(user.id), items, null, { source: "receipt", image: () => null });
     refresh();
     return { ...saved, checked: 1, failed: 0 };
   } catch (error) {
-    console.error("Import failed", error);
+    console.error("Receipt could not be read", error);
     return { error: "That could not be read just now. Try again in a minute." };
   }
 }
@@ -265,6 +324,17 @@ export async function chooseOutfit(day: string, garmentIds: string[]) {
   const ids = owned.map((g) => g.id);
   await db.insert(wear).values({ userId: user.id, day, garmentIds: ids })
     .onConflictDoUpdate({ target: [wear.userId, wear.day], set: { garmentIds: ids } });
+  refresh();
+}
+
+/** Records why an outfit was turned down, so the next ones are better. */
+export async function turnDown(day: string, occasion: string, garmentIds: string[], reason: string, garmentId?: string) {
+  const user = await requireUser();
+  if (!isDay(day) || !isOccasion(occasion) || !isReason(reason) || !Array.isArray(garmentIds) || !garmentIds.length) return;
+  await (await getDb()).insert(verdict).values({
+    id: randomUUID(), userId: user.id, day, occasion, garmentIds: garmentIds.slice(0, 10).map(String), reason,
+    garmentId: reason === "item" ? String(garmentId) : null,
+  });
   refresh();
 }
 

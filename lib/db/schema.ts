@@ -1,5 +1,8 @@
 import { boolean, date, index, integer, jsonb, pgTable, primaryKey, real, text, timestamp, uniqueIndex } from "drizzle-orm/pg-core";
-import type { Color, Kind } from "../wardrobe";
+import type { AgeRange, SpendKey, StyleKey } from "../person";
+import type { Reason } from "../stylist/learn";
+import type { OccasionKey } from "../stylist/occasion";
+import type { Color, Kind, Pattern } from "../wardrobe";
 
 const createdAt = timestamp("created_at", { withTimezone: true }).notNull().defaultNow();
 const updatedAt = timestamp("updated_at", { withTimezone: true }).notNull().defaultNow();
@@ -63,7 +66,16 @@ export const profile = pgTable("profile", {
   timezone: text().notNull().default("UTC"),
   units: text().$type<"C" | "F">().notNull().default("F"),
   workFormality: integer("work_formality").notNull().default(3),
+  // Which department's clothes this person wears. Asked, never guessed.
   shopFor: text("shop_for").$type<"men" | "women" | "all">().notNull().default("all"),
+  ageRange: text("age_range").$type<AgeRange>(),
+  runs: text().$type<"cold" | "average" | "hot">().notNull().default("average"),
+  style: text().$type<StyleKey>(),
+  /** What they usually spend. Until they say, a default is used. */
+  spend: text().$type<SpendKey>(),
+  /** Two-letter country, so shops that don't deliver there are left out. */
+  country: text(),
+  onboarded: boolean().notNull().default(false),
 });
 
 export const garment = pgTable("garment", {
@@ -73,6 +85,7 @@ export const garment = pgTable("garment", {
   brand: text(),
   kind: text().$type<Kind>().notNull(),
   color: text().$type<Color>().notNull(),
+  pattern: text().$type<Pattern>().notNull().default("plain"),
   warmth: real().notNull(),
   formality: real().notNull(),
   waterproof: boolean().notNull().default(false),
@@ -87,6 +100,8 @@ export const garment = pgTable("garment", {
   product: text(),
   shade: text(),
   orderNumber: text("order_number"),
+  /** How many of the owner's photos it appears in: evidence that it is worn, not just bought. */
+  seen: integer().notNull().default(0),
   createdAt,
 }, (t) => [index("garment_user_idx").on(t.userId, t.status)]);
 
@@ -96,6 +111,29 @@ export const wear = pgTable("wear", {
   garmentIds: jsonb("garment_ids").$type<string[]>().notNull(),
 }, (t) => [uniqueIndex("wear_user_day_idx").on(t.userId, t.day)]);
 
+/** Outfits someone turned down, and why. The stylist learns from these. */
+export const verdict = pgTable("verdict", {
+  id: text().primaryKey(),
+  userId: userId(),
+  day: date().notNull(),
+  occasion: text().$type<OccasionKey>().notNull(),
+  garmentIds: jsonb("garment_ids").$type<string[]>().notNull(),
+  reason: text().$type<Reason>().notNull(),
+  /** The piece to blame, when the reason is a single item. */
+  garmentId: text("garment_id"),
+  createdAt,
+}, (t) => [index("verdict_user_idx").on(t.userId, t.day)]);
+
+/** Visits sent to shops, to see what earns. No product or price is kept. */
+export const shopClick = pgTable("shop_click", {
+  id: text().primaryKey(),
+  userId: userId(),
+  kind: text().$type<Kind>().notNull(),
+  shop: text().notNull(),
+  promoted: boolean().notNull(),
+  createdAt,
+});
+
 export const importedEmail = pgTable("imported_email", {
   userId: userId(),
   messageId: text("message_id").notNull(),
@@ -103,4 +141,5 @@ export const importedEmail = pgTable("imported_email", {
 }, (t) => [primaryKey({ columns: [t.userId, t.messageId] })]);
 
 export type Garment = typeof garment.$inferSelect;
+export type Verdict = typeof verdict.$inferSelect;
 export type Profile = typeof profile.$inferSelect;

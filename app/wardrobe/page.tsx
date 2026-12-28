@@ -1,70 +1,83 @@
 import Link from "next/link";
-import { clearSample, reviewGarments } from "../actions";
+import { clearSample } from "../actions";
 import { ActionButton } from "@/components/client";
 import { GarmentArt } from "@/components/garment-art";
 import { requireUser } from "@/lib/auth";
-import { getGarments } from "@/lib/data";
-import { KINDS, slotOf, type Slot } from "@/lib/wardrobe";
+import { getGarments, getWears } from "@/lib/data";
+import { slotOf, type Slot } from "@/lib/wardrobe";
 
 const SECTIONS: [Slot, string][] = [
   ["top", "Tops"], ["dress", "Dresses"], ["layer", "Layers"], ["bottom", "Bottoms"],
   ["outer", "Coats and jackets"], ["shoes", "Shoes"], ["accessory", "Accessories"], ["special", "Swim, snow and slippers"],
 ];
 
-export default async function Wardrobe() {
+/** What outfits are waiting for, most blocking first. */
+function thin(count: (s: Slot) => number): string | null {
+  if (count("shoes") === 0) return "You have no shoes here yet, and every outfit needs a pair.";
+  if (count("top") + count("dress") === 0) return "You have no tops here yet.";
+  if (count("bottom") + count("dress") === 0) return "You have no bottoms here yet.";
+  if (count("top") + count("dress") < 4) return "A few more tops would give you real variety.";
+  if (count("outer") === 0) return "There is no coat or jacket here for cold days.";
+  return null;
+}
+
+export default async function Wardrobe({ searchParams }: { searchParams: Promise<{ show?: string | string[] }> }) {
   const user = await requireUser();
-  const garments = await getGarments(user.id);
-  const review = garments.filter((g) => g.status === "review");
+  const [garments, wears, { show }] = await Promise.all([getGarments(user.id), getWears(user.id, "2000-01-01"), searchParams]);
+  const waiting = garments.filter((g) => g.status === "review").length;
   const owned = garments.filter((g) => g.status === "owned");
-  const keepable = review.filter((g) => !g.returnedOn).map((g) => g.id);
+  const count = (slot: Slot) => owned.filter((g) => slotOf(g) === slot).length;
+  const sections = SECTIONS.filter(([slot]) => count(slot) > 0);
+  const chosen = sections.find(([slot]) => slot === show)?.[0];
+  const missing = owned.length > 0 ? thin(count) : null;
+  const times = new Map<string, number>();
+  for (const w of wears) for (const id of w.garmentIds) times.set(id, (times.get(id) ?? 0) + 1);
+
   return (
-    <>
+    <div className="wide page">
       <div className="heading">
         <h1>Your wardrobe</h1>
         <Link className="button" href="/wardrobe/add">Add clothes</Link>
       </div>
 
-      {review.length > 0 && (
-        <section className="outfit">
-          <h2>Are these yours?</h2>
-          <p>Receipts include gifts and things you sent back. Keep only what is in your wardrobe.{review.length > keepable.length && " Anything with a return email is marked."}</p>
-          <ul className="review">
-            {review.map((g) => (
+      {waiting > 0 && <div className="banner"><p><strong>{waiting} {waiting === 1 ? "item is" : "items are"} waiting for you.</strong> Outfits use only what you confirm.</p><Link className="button" href="/wardrobe/review">Review</Link></div>}
+      {missing && <div className="banner"><p>{missing}</p><Link className="button quiet" href="/wardrobe/basics">Tick your basics</Link></div>}
+
+      {!owned.length && !waiting && (
+        <div className="empty">
+          <h2>Nothing here yet</h2>
+          <p>Photos of you are the quickest way in. Your order emails and a tick list fill the gaps.</p>
+          <div className="row"><Link className="button" href="/wardrobe/add">Add clothes</Link></div>
+        </div>
+      )}
+
+      {sections.length > 1 && (
+        <nav className="chips" aria-label="Filter">
+          <Link href="/wardrobe" aria-current={!chosen ? "true" : undefined}>All {owned.length}</Link>
+          {sections.map(([slot, title]) => <Link key={slot} href={`/wardrobe?show=${slot}`} aria-current={chosen === slot ? "true" : undefined}>{title} {count(slot)}</Link>)}
+        </nav>
+      )}
+
+      {sections.filter(([slot]) => !chosen || slot === chosen).map(([slot, title]) => (
+        <section key={slot} className="section">
+          <h2>{title}</h2>
+          <ul className="grid">
+            {owned.filter((g) => slotOf(g) === slot).map((g) => (
               <li key={g.id}>
-                <GarmentArt {...g} />
-                <div>
-                  <Link href={`/wardrobe/${g.id}`}>{g.name}</Link>
-                  <small>{[g.brand, KINDS[g.kind].label, g.purchasedOn && `bought ${g.purchasedOn}`].filter(Boolean).join(", ")}</small>
-                  {g.returnedOn && <small><strong>Return email on {g.returnedOn}</strong></small>}
-                </div>
-                <div className="row">
-                  <ActionButton className="button small" action={reviewGarments.bind(null, [g.id], true)}>Keep</ActionButton>
-                  <ActionButton className="button small quiet" action={reviewGarments.bind(null, [g.id], false)}>{g.returnedOn ? "Sent back" : "Not mine"}</ActionButton>
-                </div>
+                <Link className="tile" href={`/wardrobe/${g.id}`}>
+                  <span className="art"><GarmentArt {...g} name="" /></span>
+                  <strong>{g.name}</strong>
+                  <small>{[g.brand, times.get(g.id) && `worn ${times.get(g.id)}×`].filter(Boolean).join(", ")}</small>
+                </Link>
               </li>
             ))}
           </ul>
-          {keepable.length > 1 && <div className="row"><ActionButton action={reviewGarments.bind(null, keepable, true)}>{keepable.length < review.length ? `Keep the ${keepable.length} not returned` : `Keep all ${keepable.length}`}</ActionButton></div>}
         </section>
-      )}
-
-      {!garments.length && <div className="empty"><h2>Nothing here yet</h2><p>Scan your receipts, take a photo, or add a few favourites by hand.</p></div>}
-
-      {SECTIONS.map(([slot, title]) => {
-        const items = owned.filter((g) => slotOf(g) === slot);
-        return items.length > 0 && (
-          <section key={slot} className="section">
-            <h2>{title}</h2>
-            <ul className="rail wrap">
-              {items.map((g) => <li key={g.id}><GarmentArt {...g} /><Link href={`/wardrobe/${g.id}`}>{g.name}</Link></li>)}
-            </ul>
-          </section>
-        );
-      })}
+      ))}
 
       {owned.some((g) => g.source === "sample") && (
-        <ActionButton className="button quiet" action={clearSample} confirm="Remove all the sample clothes? Anything you added stays.">Remove sample clothes</ActionButton>
+        <p className="section"><ActionButton className="button quiet" action={clearSample} confirm="Remove all the sample clothes? Anything you added stays.">Remove the sample clothes</ActionButton></p>
       )}
-    </>
+    </div>
   );
 }

@@ -1,6 +1,6 @@
 # DressUp
 
-DressUp builds a catalogue of the clothes you own, then suggests two outfits for each day of the week and shows which pieces would add most to your wardrobe.
+DressUp builds a catalogue of the clothes you own, suggests two outfits for each day of the week, and finds real products for the pieces that would add most to your wardrobe.
 
 ## Run it locally
 
@@ -25,6 +25,8 @@ Open http://localhost:3000 and choose **Try a sample wardrobe**. No accounts or 
    | `AI_ALLOWED_EMAILS` | The Google addresses allowed to use AI, separated by commas |
    | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | From the next section |
 
+   To earn from the Shop page, also add the `SHOPIFY_` values described under **Earn from the Shop page**.
+
 4. Redeploy. The build creates and updates the database tables itself.
 
 Preview deployments run migrations too, so give them their own database branch in the Neon integration's settings.
@@ -41,13 +43,25 @@ Preview deployments run migrations too, so give them their own database branch i
 
 While the consent screen is in Testing, only listed test users can connect, and Google asks them to reconnect every seven days. Opening Gmail access to the public requires Google's restricted-scope review, which includes a security assessment.
 
+## Earn from the Shop page
+
+The Shop page searches [Shopify's Global Catalog](https://shopify.dev/docs/agents/catalog), which needs no key but limits how often it can be called. Until you do the following, its links earn nothing.
+
+1. In Shopify's Dev Dashboard, create catalog credentials and set `SHOPIFY_CLIENT_ID` and `SHOPIFY_CLIENT_SECRET`. This raises the limit.
+2. Apply for promoted placements, which are invitation-only. Once accepted, save a catalog with commission turned on and set its ID as `SHOPIFY_CATALOG_ID`. The page then shows a commission notice and marks promoted products.
+
+Commission never affects which pieces are suggested. Shop links must be used exactly as Shopify returns them, or purchases are not credited.
+
 ## How it works
 
 - **AI reads, rules decide.** A model turns receipts and photos into structured garments (`lib/extract.ts`). Choosing outfits is ordinary code (`lib/stylist/engine.ts`): fast, free, testable and able to explain itself.
-- **Outfits** are scored on warmth against the feels-like temperature, dress level, rain, colour, and how recently you wore each piece. Weekends are more casual, and meeting titles such as "client" or "interview" raise the dress level (`lib/stylist/occasion.ts`). Calendar entries are never sent to the model or stored.
-- **Gaps** come from adding each of a list of staples to your wardrobe and measuring how much your outfits improve (`lib/stylist/gaps.ts`). The shop links are searches, not product picks.
+- **Outfits** are scored on warmth against the feels-like temperature, dress level, rain, snow, colour, pattern, and how recently you wore each piece. Weekends are more casual, and meeting titles such as "client" or "interview" raise the dress level (`lib/stylist/occasion.ts`). Calendar entries are never sent to the model or stored.
+- **It learns from "Not for me".** Each reason nudges later suggestions by a small, capped amount (`lib/stylist/learn.ts`).
+- **Photos** are shrunk in the browser and read four at a time (`app/api/photos/route.ts`). Group photos are skipped, nobody is identified, and only a small crop of each garment is kept.
+- **Gender, age and style** (`lib/person.ts`). Department decides which clothes are suggested. A stated style counts for a lot. Age only sets a starting price range and settles near ties.
+- **Gaps** come from adding each of a list of staples to your wardrobe and measuring how much your outfits improve (`lib/stylist/gaps.ts`). Products come from `lib/shop.ts`, which keeps only the right garment from shops with good ratings.
 - **Imports wait for review**, because receipts include gifts and returns. Return emails are matched to purchases (`lib/receipts.ts`) and flag the item; nothing is removed without you.
-- **Privacy.** Google tokens are encrypted in the database. The text of matching order emails is sent to the model, and only the clothing details are stored.
+- **Privacy.** Google tokens are encrypted in the database. The text of matching order emails and the photos you pick are sent to the model. Only clothing details and garment crops are stored. Product searches carry the garment, department, country and price range, never who is asking.
 
 ## Checks
 
@@ -60,4 +74,4 @@ After changing `lib/db/schema.ts`, run `npm run db:generate` and commit the new 
 
 ## Not built yet
 
-Budgets, sales and real product picks; background syncing; separate photo storage (thumbnails are kept in the database); learning from outfits you reject. Forecasts come from [Open-Meteo](https://open-meteo.com/), whose free service is for non-commercial use.
+Background syncing; receipt forwarding by email; separate photo storage (crops are kept in the database); sizes. Forecasts come from [Open-Meteo](https://open-meteo.com/), whose free service is for non-commercial use, so move to its paid plan before the Shop page earns money.

@@ -1,8 +1,10 @@
 import { describe, expect, it } from "vitest";
 import { SAMPLE } from "@/lib/sample";
 import { KINDS, slotOf, type Piece } from "@/lib/wardrobe";
+import { headline, takeAlong } from "./brief";
 import { explain, GOOD_ENOUGH, rankOutfits, suggest, targetWarmth } from "./engine";
-import { findGaps } from "./gaps";
+import { findGaps, taste } from "./gaps";
+import { learn, type Turned } from "./learn";
 import { occasionFor } from "./occasion";
 import { parseForecast } from "./weather";
 
@@ -73,23 +75,141 @@ describe("outfits", () => {
 
   it("admits when nothing is waterproof", () => {
     const ctx = { tempC: 12, rain: true, formality: 3 };
-    expect(explain(suggest(wardrobe, ctx)[0], ctx, []).join(" ")).toContain("umbrella");
+    expect(explain(suggest(wardrobe, ctx)[0], ctx, []).join(" ")).toContain("nothing here is waterproof");
   });
 });
 
 describe("occasions", () => {
+  const event = (title: string, start: string | null = "14:00") => ({ title, start, allDay: !start });
+  const [saturday, monday] = ["2026-12-26", "2026-12-28"];
+
   it("separates weekends from workdays and lets a meeting raise the level", () => {
-    expect(occasionFor("2026-12-26", [], 3)).toMatchObject({ label: "Weekend", formality: 2 });
-    expect(occasionFor("2026-12-28", [], 3)).toMatchObject({ label: "Workday", formality: 3 });
-    const events = [{ title: "Team sync", allDay: false, start: "09:00" }, { title: "Client pitch", allDay: false, start: "14:00" }];
-    expect(occasionFor("2026-12-28", events, 3)).toMatchObject({ formality: 4, because: "Client pitch" });
-    expect(occasionFor("2026-12-28", [{ title: "Update dashboard", allDay: false, start: null }], 3).because).toBeNull();
+    expect(occasionFor(saturday, [], 3)).toMatchObject({ key: "relaxed", formality: 2 });
+    expect(occasionFor(monday, [], 3)).toMatchObject({ key: "work", formality: 3 });
+    expect(occasionFor(monday, [event("Team sync"), event("Client pitch")], 3)).toMatchObject({ key: "work", formality: 4, because: { title: "Client pitch" } });
+    expect(occasionFor(monday, [event("Update dashboard", null)], 3).because).toBeNull();
+    expect(occasionFor(saturday, [event("Sam's wedding")], 3)).toMatchObject({ key: "formal", formality: 5 });
+    expect(occasionFor(saturday, [event("Dinner with Kim")], 4)).toMatchObject({ key: "dinner", formality: 3 });
+  });
+
+  it("dresses for exercise on a day off, and only packs for it on a workday", () => {
+    expect(occasionFor(saturday, [event("Hike")], 3)).toMatchObject({ key: "active", pack: null });
+    expect(occasionFor(monday, [event("Gym", "18:00")], 3)).toMatchObject({ key: "work", pack: { title: "Gym" } });
+  });
+
+  it("recognises days at home, off and on the road", () => {
+    expect(occasionFor(monday, [event("WFH", null)], 4).key).toBe("home");
+    expect(occasionFor(monday, [event("Public holiday", null)], 4)).toMatchObject({ key: "relaxed", formality: 2 });
+    expect(occasionFor(monday, [event("Flight to Lisbon")], 4).key).toBe("travel");
+  });
+
+  it("lets the person overrule the calendar", () => {
+    expect(occasionFor(monday, [event("Client pitch")], 4, "relaxed")).toMatchObject({ key: "relaxed", formality: 2, because: null });
+  });
+
+  it("picks clothes to move in on an active day", () => {
+    const { formality, avoid } = occasionFor(saturday, [], 3, "active");
+    const kinds = suggest(wardrobe, { tempC: 22, rain: false, formality, avoid })[0].pieces.map((p) => p.kind);
+    expect(kinds).toEqual(expect.arrayContaining(["tshirt", "shorts", "sneakers"]));
+  });
+});
+
+describe("the day in words", () => {
+  const cold = { highC: 4, lowC: -5, rainChance: 70, snow: false, windKmh: 10, uv: 1, dressForC: 1.3 };
+  it("names the weather and what the day is for", () => {
+    const pitch = occasionFor("2026-12-28", [{ title: "Client pitch", start: "13:00", allDay: false }], 3);
+    expect(headline(cold, pitch)).toBe("Freezing and wet, with “Client pitch” at 13:00");
+    expect(headline(undefined, occasionFor("2026-12-26", [], 3))).toBe("Dressing for a day off");
+  });
+  it("suggests an umbrella only when nothing keeps the rain off", () => {
+    const day = occasionFor("2026-12-28", [], 3);
+    expect(takeAlong(cold, day, wardrobe)).toEqual(["an umbrella", "a hat", "gloves"]);
+    const shell: Piece = { ...wardrobe[0], kind: "raincoat", waterproof: true };
+    expect(takeAlong(cold, day, [shell])).toEqual(["a hat", "gloves"]);
+  });
+});
+
+describe("learning", () => {
+  const ctx = { tempC: 8, rain: false, formality: 3 };
+  const day = "2026-12-28";
+  const kindOf = (id: string) => wardrobe.find((p) => p.id === id)?.kind;
+  const [first] = suggest(wardrobe, ctx);
+  const ids = first.pieces.map((p) => p.id);
+  const no = (over: Partial<Turned>): Turned => ({ day: "2026-12-20", occasion: "work", garmentIds: ids, reason: "clash", garmentId: null, ...over });
+  const after = (...t: Turned[]) => {
+    const l = learn(t, day, "work", kindOf);
+    return suggest(wardrobe, { ...ctx, tempC: ctx.tempC + l.tempC, formality: ctx.formality + l.formality, disliked: l.disliked, clashes: l.clashes });
+  };
+  const core = (o: { pieces: Piece[] }) => o.pieces.filter((p) => !["shoes", "outer"].includes(slotOf(p))).map((p) => p.id).sort().join();
+
+  it("does not offer a rejected outfit again that day, whatever the reason", () => {
+    for (const reason of ["dressy", "casual", "warm", "cold", "clash"] as const)
+      expect(after(no({ day, reason })).map(core)).not.toContain(core(first));
+  });
+  it("remembers a clash on other days, but not a passing complaint", () => {
+    expect(after(no({})).map(core)).not.toContain(core(first));
+    expect(after(no({ reason: "warm" })).length).toBe(2);
+    expect(learn([no({ reason: "warm" })], day, "work", kindOf).clashes).toEqual([]);
+  });
+  it("drops a piece you do not want", () => {
+    const top = first.pieces.find((p) => slotOf(p) === "top")!.id;
+    expect(after(no({ reason: "item", garmentId: top })).flatMap((o) => o.pieces.map((p) => p.id))).not.toContain(top);
+  });
+  it("adjusts in small capped steps, and dress level only for the same kind of day", () => {
+    const many = Array.from({ length: 20 }, () => [no({ reason: "cold" }), no({ reason: "casual" })]).flat();
+    expect(learn(many, day, "work", kindOf)).toMatchObject({ tempC: -4, formality: 1 });
+    expect(learn(many, day, "relaxed", kindOf).formality).toBe(0);
+    expect(learn([no({ reason: "warm" })], day, "work", kindOf).tempC).toBe(1);
+  });
+});
+
+describe("the second outfit", () => {
+  it("looks different, not just different underneath", () => {
+    const visible = (o: { pieces: Piece[] }) => (o.pieces.find((p) => slotOf(p) === "layer") ?? o.pieces.find((p) => slotOf(p) === "top"))!.id;
+    for (const tempC of [-3, 5, 12, 20, 28])
+      for (const formality of [2, 3]) {
+        const [a, b] = suggest(wardrobe, { tempC, rain: false, formality });
+        expect(visible(a)).not.toBe(visible(b));
+      }
+  });
+});
+
+describe("patterns", () => {
+  it("does not put two prints together when a plain option exists", () => {
+    const print = wardrobe.map((p) => (["shirt", "trousers"].includes(p.kind) ? { ...p, pattern: "checked" as const } : p));
+    for (const o of suggest(print, { tempC: 20, rain: false, formality: 3 }))
+      expect(o.pieces.filter((p) => p.pattern === "checked").length).toBeLessThan(2);
   });
 });
 
 describe("gaps", () => {
+  const shopper = { workFormality: 3, shopFor: "men" as const, style: null, ageRange: null };
+
+  it("stays quick with a full wardrobe", () => {
+    const big = Array.from({ length: 6 }, (_, n) => wardrobe.map((p) => ({ ...p, id: `${p.id}-${n}` }))).flat();
+    const start = performance.now();
+    findGaps(big, shopper);
+    const took = performance.now() - start;
+    expect(took).toBeLessThan(800);
+  });
+
+  it("follows a stated style, and shows what to wear each piece with", () => {
+    const classic = findGaps(wardrobe, { ...shopper, style: "classic" }, 6);
+    const bold = findGaps(wardrobe, { ...shopper, style: "bold" }, 6);
+    expect(classic.map((g) => g.name)).not.toEqual(bold.map((g) => g.name));
+    const ids = new Set(wardrobe.map((p) => p.id));
+    for (const g of classic) { expect(g.wearWith.length).toBeGreaterThan(1); expect(g.wearWith.every((id) => ids.has(id))).toBe(true); }
+  });
+
+  it("lets age settle only near ties, and never overrule a stated style", () => {
+    const loafers = { suits: ["classic" as const] };
+    expect(taste(loafers, { style: null, ageRange: "45-54" })).toBeCloseTo(1.1);
+    expect(taste(loafers, { style: null, ageRange: "18-24" })).toBe(1);
+    for (const ageRange of [null, "18-24", "65+"] as const) expect(taste(loafers, { style: "sporty", ageRange })).toBe(0.7);
+  });
+
   it("suggests rainwear to a wardrobe with none, and never something already owned", () => {
-    const gaps = findGaps(wardrobe, 3, "men");
+    const gaps = findGaps(wardrobe, shopper);
     expect(gaps.length).toBeGreaterThan(0);
     expect(gaps.map((g) => g.name)).not.toContain("Navy polo");
     expect(gaps.every((g) => g.newOutfits > 0 && g.helps.length > 0)).toBe(true);
@@ -106,6 +226,6 @@ describe("forecast", () => {
         precipitation_probability_max: [null, 80],
       },
     });
-    expect([...days]).toEqual([["2026-12-28", { highC: 10, lowC: 0, rainChance: 0, dressForC: 7 }]]);
+    expect([...days]).toEqual([["2026-12-28", { highC: 10, lowC: 0, rainChance: 0, snow: false, windKmh: 0, uv: 0, dressForC: 7 }]]);
   });
 });

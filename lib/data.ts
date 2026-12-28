@@ -1,9 +1,9 @@
 import "server-only";
-import { and, asc, eq, gte, ne } from "drizzle-orm";
+import { and, asc, eq, getTableColumns, gte, ne, sql } from "drizzle-orm";
 import { getDb, schema } from "./db";
 import type { Profile } from "./db/schema";
 
-const { garment, profile, wear } = schema;
+const { garment, profile, verdict, wear } = schema;
 
 export async function getProfile(userId: string): Promise<Profile> {
   const db = await getDb();
@@ -12,15 +12,26 @@ export async function getProfile(userId: string): Promise<Profile> {
   return row;
 }
 
+// Photos are stored in the row. Pages get a short address instead, so a big wardrobe stays a small page.
+const listed = {
+  ...getTableColumns(garment),
+  imageUrl: sql<string | null>`case when ${garment.imageUrl} like 'data:%' then '/api/picture/' || ${garment.id} || '?v=' || left(md5(${garment.imageUrl}), 8) else ${garment.imageUrl} end`,
+};
+
 export async function getGarments(userId: string) {
   const db = await getDb();
-  return db.select().from(garment).where(and(eq(garment.userId, userId), ne(garment.status, "returned"))).orderBy(asc(garment.createdAt), asc(garment.name));
+  return db.select(listed).from(garment).where(and(eq(garment.userId, userId), ne(garment.status, "returned"))).orderBy(asc(garment.createdAt), asc(garment.name));
 }
 
 /** Includes returns still waiting for their purchase, which only the importer needs. */
 export async function getImportHistory(userId: string) {
   const db = await getDb();
   return db.select().from(garment).where(eq(garment.userId, userId));
+}
+
+export async function getVerdicts(userId: string, since: string) {
+  const db = await getDb();
+  return db.select().from(verdict).where(and(eq(verdict.userId, userId), gte(verdict.day, since)));
 }
 
 export async function getWears(userId: string, since: string) {

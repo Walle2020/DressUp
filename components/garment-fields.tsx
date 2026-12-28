@@ -1,5 +1,5 @@
 import type { Garment } from "@/lib/db/schema";
-import { COLOR_KEYS, FORMALITY_LABELS, KIND_KEYS, KINDS } from "@/lib/wardrobe";
+import { COLOR_KEYS, FORMALITY_LABELS, KIND_KEYS, KINDS, PATTERN_KEYS, PATTERNS } from "@/lib/wardrobe";
 import { GarmentForm } from "./client";
 
 const WARMTH = ["None", "Light", "Medium-light", "Warm", "Very warm", "Deep winter"];
@@ -20,6 +20,11 @@ export function GarmentFields({ garment }: { garment?: Garment }) {
         <label className="field">Colour
           <select name="color" defaultValue={garment?.color ?? "navy"}>
             {COLOR_KEYS.map((c) => <option key={c} value={c}>{capital(c)}</option>)}
+          </select>
+        </label>
+        <label className="field">Pattern
+          <select name="pattern" defaultValue={garment?.pattern ?? "plain"}>
+            {PATTERN_KEYS.map((p) => <option key={p} value={p}>{PATTERNS[p]}</option>)}
           </select>
         </label>
         <label className="field">Brand (optional)<input name="brand" maxLength={60} defaultValue={garment?.brand ?? ""} /></label>
