@@ -44,10 +44,14 @@ async function get<T>(accessToken: string, url: string, params: [string, string]
   return res.json() as Promise<T>;
 }
 
-// Order confirmations only: shipping and return notices would list the same items again.
-const RECEIPT_QUERY =
-  'newer_than:3y subject:("order confirmation" OR "order confirmed" OR "your order" OR "thanks for your order" OR "thank you for your order" OR "your receipt" OR "your purchase") ' +
-  "-subject:(shipped OR delivered OR delivery OR refund OR return OR cancelled OR canceled)";
+// Shops word subjects freely ("Your Acme order is confirmed"), so match words rather than phrases.
+// Requiring a garment word in the message keeps out food, travel and software. Shipping notices repeat the order.
+const PURCHASE =
+  '(subject:(order OR purchase OR receipt) subject:(confirmation OR confirmed OR thanks OR "thank you" OR received OR placed OR receipt OR "got your order") -subject:(shipped OR shipping OR delivered OR delivery))';
+const RETURN = "subject:(return OR returned OR returns OR refund OR refunded OR exchange OR exchanged OR cancelled OR canceled)";
+const GARMENTS =
+  "{shirt shirts tee t-shirt polo blouse sweater cardigan hoodie jacket coat blazer suit pants pant jeans chino chinos trousers leggings shorts skirt dress sneakers shoes boots}";
+const RECEIPT_QUERY = `newer_than:3y -category:promotions -from:me {${PURCHASE} ${RETURN}} ${GARMENTS}`;
 
 const GMAIL = "https://gmail.googleapis.com/gmail/v1/users/me/messages";
 

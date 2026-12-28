@@ -57,7 +57,7 @@ function weatherCost(piece: Piece, ctx: DayContext): number {
 
 /** Shoes, trousers and coats repeat without anyone noticing. Tops and dresses do not. */
 const REPEAT_WEIGHT: Record<Slot, number> = {
-  top: 5, dress: 6, layer: 2.5, bottom: 1.5, outer: 0.2, shoes: 0.4, accessory: 0,
+  top: 5, dress: 6, layer: 2.5, bottom: 1.5, outer: 0.2, shoes: 0.4, accessory: 0, special: 0,
 };
 
 function repeatCost(piece: Piece, history: WearRecord[]): number {
@@ -111,7 +111,7 @@ export function scoreOutfit(pieces: Piece[], ctx: DayContext, history: WearRecor
   return 10 - cost + provenPairBonus(pieces, history);
 }
 
-const KEEP: Record<Exclude<Slot, "accessory">, number> = {
+const KEEP: Record<Exclude<Slot, "accessory" | "special">, number> = {
   top: 9, dress: 6, bottom: 7, layer: 5, outer: 4, shoes: 5,
 };
 

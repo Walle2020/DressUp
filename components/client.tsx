@@ -90,6 +90,7 @@ function Result({ result }: { result?: ImportResult }) {
       {result.found
         ? <>Found {result.found} {result.found === 1 ? "item" : "items"}. <a href="/wardrobe">Review them in your wardrobe</a></>
         : "No new clothes found."}
+      {result.returned > 0 && ` ${result.returned} ${result.returned === 1 ? "has" : "have"} a return email, so check ${result.returned === 1 ? "it" : "them"} first.`}
       {result.failed > 0 && ` ${result.failed} could not be read. Scan again to retry them.`}
     </p>
   );
@@ -103,17 +104,17 @@ export function GmailScan() {
   const scan = async () => {
     stop.current = false;
     setResult(undefined);
-    let checked = 0, found = 0, failed = 0;
+    let checked = 0, found = 0, returned = 0, failed = 0;
     let next: string | undefined;
     setProgress({ checked, found });
     try {
       do {
         const page = await scanGmail(next);
         if ("error" in page) { setResult(page); return; }
-        checked += page.checked; found += page.found; failed += page.failed; next = page.next;
+        checked += page.checked; found += page.found; returned += page.returned; failed += page.failed; next = page.next;
         setProgress({ checked, found });
       } while (next && !stop.current);
-      setResult({ checked, found, failed });
+      setResult({ checked, found, returned, failed });
     } catch {
       setResult({ error: "The connection dropped. Anything already found is saved. Scan again to continue." });
     } finally {
@@ -125,7 +126,7 @@ export function GmailScan() {
     <div className="stack">
       {progress ? (
         <div className="row">
-          <p role="status">{progress.checked} receipts read, {progress.found} items found</p>
+          <p role="status">{progress.checked} emails read, {progress.found} items found</p>
           <button type="button" className="button quiet" onClick={() => { stop.current = true; }}>Stop after this batch</button>
         </div>
       ) : <div><button type="button" className="button" onClick={scan}>Scan Gmail</button></div>}

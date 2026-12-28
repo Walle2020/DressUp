@@ -5,13 +5,15 @@ import { and, eq, inArray } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { requireUser } from "@/lib/auth";
-import { getGarments, getProfile } from "@/lib/data";
+import { getGarments, getImportHistory, getProfile } from "@/lib/data";
 import { isDay, isTimezone } from "@/lib/dates";
 import { getDb, schema } from "@/lib/db";
+import type { Garment } from "@/lib/db/schema";
 import { trustedImage } from "@/lib/email";
 import { canUseAi } from "@/lib/env";
-import { extractFromPhoto, extractFromReceipt, type ExtractedItem } from "@/lib/extract";
+import { extractFromPhoto, extractFromReceipt, type ExtractedItem, type ExtractedReceiptItem } from "@/lib/extract";
 import { GoogleAccessError, listReceipts } from "@/lib/google";
+import { reconcile } from "@/lib/receipts";
 import { SAMPLE } from "@/lib/sample";
 import { findPlace } from "@/lib/stylist/weather";
 import { isColor, isKind, KINDS } from "@/lib/wardrobe";
@@ -21,9 +23,6 @@ type NewGarment = typeof garment.$inferInsert;
 
 const refresh = () => revalidatePath("/", "layout");
 const AI_OFF = "Reading receipts and photos is not switched on for this account. You can still add clothes by hand.";
-const fingerprint = (g: { kind: string; color: string; name: string; brand?: string | null }) =>
-  [g.kind, g.color, g.brand ?? "", g.name].join("|").toLowerCase();
-
 export async function loadSample() {
   const user = await requireUser();
   const db = await getDb();
@@ -138,25 +137,42 @@ export async function reviewGarments(ids: string[], keep: boolean) {
   refresh();
 }
 
-function toRows(
-  userId: string,
-  items: ExtractedItem[],
-  known: Set<string>,
-  extra: { source: NewGarment["source"]; purchasedOn?: string; image: (item: ExtractedItem) => string | null },
-): NewGarment[] {
-  return items.flatMap((item) => {
-    const print = fingerprint(item);
-    if (known.has(print)) return [];
-    known.add(print);
-    const { name, brand, kind, color, warmth, formality, waterproof } = item;
-    return [{
-      id: randomUUID(), userId, name, brand, kind, color, warmth, formality, waterproof,
-      imageUrl: extra.image(item), source: extra.source, purchasedOn: extra.purchasedOn, status: "review" as const,
-    }];
+type Details = { source: NewGarment["source"]; image: (item: ExtractedItem) => string | null };
+
+/** Saves what one email, receipt or photo means for the wardrobe, and updates `known` to match. */
+async function saveImport(
+  userId: string, known: Garment[], items: ExtractedReceiptItem[], day: string | null, details: Details, messageId?: string,
+): Promise<{ found: number; returned: number }> {
+  const today = new Date().toISOString().slice(0, 10);
+  const { add, flag, drop } = reconcile(known, items, day ?? today, day !== null);
+  const rows = add.map(({ item, status, purchasedOn, returnedOn }): NewGarment => {
+    const { name, brand, kind, color, warmth, formality, waterproof, product, shade, orderNumber } = item;
+    return {
+      id: randomUUID(), userId, name, brand, kind, color, warmth, formality, waterproof, product, shade, orderNumber,
+      imageUrl: details.image(item), source: details.source, status, purchasedOn, returnedOn,
+    };
   });
+  const saved = await (await getDb()).transaction(async (tx) => {
+    if (drop.length) await tx.delete(garment).where(and(eq(garment.userId, userId), inArray(garment.id, drop)));
+    // Goes back to review rather than disappearing: the match could be wrong.
+    for (const { id, returnedOn } of flag) {
+      await tx.update(garment).set({ returnedOn, status: "review" }).where(and(eq(garment.id, id), eq(garment.userId, userId)));
+    }
+    if (messageId) await tx.insert(importedEmail).values({ userId, messageId }).onConflictDoNothing();
+    return rows.length ? tx.insert(garment).values(rows).returning() : [];
+  });
+  for (const k of known) {
+    const hit = flag.find((f) => f.id === k.id);
+    if (hit) Object.assign(k, { returnedOn: hit.returnedOn, status: "review" });
+  }
+  known.splice(0, known.length, ...known.filter((k) => !drop.includes(k.id)), ...saved);
+  return {
+    found: rows.filter((r) => r.status === "review").length,
+    returned: flag.length + rows.filter((r) => r.status === "review" && r.returnedOn).length,
+  };
 }
 
-export type ImportResult = { error: string } | { found: number; checked: number; failed: number; next?: string };
+export type ImportResult = { error: string } | { found: number; returned: number; checked: number; failed: number; next?: string };
 
 /** Reads one page of receipts. The browser calls this repeatedly, so it can show progress and be stopped. */
 export async function scanGmail(pageToken?: string): Promise<ImportResult> {
@@ -177,8 +193,9 @@ export async function scanGmail(pageToken?: string): Promise<ImportResult> {
         return { id, mail, items };
       }),
     );
-    const known = new Set((await getGarments(user.id)).map(fingerprint));
+    const known = await getImportHistory(user.id);
     let found = 0;
+    let returned = 0;
     let failed = 0;
     for (const result of read) {
       if (result.status === "rejected") {
@@ -188,21 +205,16 @@ export async function scanGmail(pageToken?: string): Promise<ImportResult> {
         continue;
       }
       const { id, mail, items } = result.value;
-      const rows = toRows(user.id, items, known, {
-        source: "gmail", purchasedOn: mail.date, image: (i) => trustedImage(i.imageUrl, mail.text),
-      });
-      await db.transaction(async (tx) => {
-        if (rows.length) await tx.insert(garment).values(rows);
-        await tx.insert(importedEmail).values({ userId: user.id, messageId: id }).onConflictDoNothing();
-      });
-      found += rows.length;
+      const saved = await saveImport(user.id, known, items, mail.date, { source: "gmail", image: (i) => trustedImage(i.imageUrl, mail.text) }, id);
+      found += saved.found;
+      returned += saved.returned;
     }
     // One bad receipt should not stop the scan, but a whole batch failing means the service is down.
     if (failed >= 3 && failed === fresh.length) {
       return { error: "The receipts were found but could not be read. Try again in a few minutes." };
     }
     refresh();
-    return { found, checked: page.ids.length, failed, next: page.nextPageToken };
+    return { found, returned, checked: page.ids.length, failed, next: page.nextPageToken };
   } catch (error) {
     if (error instanceof GoogleAccessError) return { error: "Google access has expired or was not granted. Connect Google again." };
     console.error("Gmail scan failed", error);
@@ -223,19 +235,20 @@ export async function importPhoto(photoBase64: string, thumbnail: string): Promi
   if (!canUseAi(user)) return { error: AI_OFF };
   const validThumb = /^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(thumbnail) && thumbnail.length < 120_000;
   if (!/^[A-Za-z0-9+/=]+$/.test(photoBase64) || !validThumb) return { error: "That photo could not be read. Try a different one." };
-  return importOne(user.id, "photo", () => extractFromPhoto(photoBase64), thumbnail);
+  return importOne(user.id, "photo", async () => {
+    const items = await extractFromPhoto(photoBase64);
+    return items.map((i) => ({ ...i, product: null, shade: null, orderNumber: null, returned: false }));
+  }, thumbnail);
 }
 
 async function importOne(
-  userId: string, source: "receipt" | "photo", extract: () => Promise<ExtractedItem[]>, image: string | null,
+  userId: string, source: "receipt" | "photo", extract: () => Promise<ExtractedReceiptItem[]>, image: string | null,
 ): Promise<ImportResult> {
   try {
     const items = await extract();
-    const known = new Set((await getGarments(userId)).map(fingerprint));
-    const rows = toRows(userId, items, known, { source, image: () => image });
-    if (rows.length) await (await getDb()).insert(garment).values(rows);
+    const saved = await saveImport(userId, await getImportHistory(userId), items, null, { source, image: () => image });
     refresh();
-    return { found: rows.length, checked: 1, failed: 0 };
+    return { ...saved, checked: 1, failed: 0 };
   } catch (error) {
     console.error("Import failed", error);
     return { error: "That could not be read just now. Try again in a minute." };

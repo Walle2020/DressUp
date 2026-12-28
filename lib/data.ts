@@ -1,5 +1,5 @@
 import "server-only";
-import { and, asc, eq, gte } from "drizzle-orm";
+import { and, asc, eq, gte, ne } from "drizzle-orm";
 import { getDb, schema } from "./db";
 import type { Profile } from "./db/schema";
 
@@ -14,7 +14,13 @@ export async function getProfile(userId: string): Promise<Profile> {
 
 export async function getGarments(userId: string) {
   const db = await getDb();
-  return db.select().from(garment).where(eq(garment.userId, userId)).orderBy(asc(garment.createdAt), asc(garment.name));
+  return db.select().from(garment).where(and(eq(garment.userId, userId), ne(garment.status, "returned"))).orderBy(asc(garment.createdAt), asc(garment.name));
+}
+
+/** Includes returns still waiting for their purchase, which only the importer needs. */
+export async function getImportHistory(userId: string) {
+  const db = await getDb();
+  return db.select().from(garment).where(eq(garment.userId, userId));
 }
 
 export async function getWears(userId: string, since: string) {

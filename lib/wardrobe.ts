@@ -22,6 +22,10 @@ export const KINDS = {
   boots: { label: "Boots", slot: "shoes", warmth: 3, formality: 3 },
   sandals: { label: "Sandals", slot: "shoes", warmth: 0, formality: 1 },
   accessory: { label: "Accessory", slot: "accessory", warmth: 0, formality: 3 },
+  // Owned, but never part of a daily outfit.
+  swimwear: { label: "Swimwear", slot: "special", warmth: 0, formality: 1 },
+  snow: { label: "Ski and snow wear", slot: "special", warmth: 4, formality: 1 },
+  slippers: { label: "Slippers", slot: "special", warmth: 2, formality: 1 },
 } as const;
 
 export type Kind = keyof typeof KINDS;

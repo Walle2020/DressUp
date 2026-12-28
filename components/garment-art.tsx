@@ -23,6 +23,9 @@ const BODY: Record<Kind, string> = {
   boots: "M24 32 L56 32 L56 78 Q80 82 90 92 Q94 98 93 104 L44 104 L44 109 L20 109 Z",
   sandals: "M8 98 Q50 88 92 98 L92 106 L8 106 Z M24 94 Q34 68 46 92 L40 93 Q34 80 30 94 Z M56 92 Q70 66 82 95 L76 94 Q69 78 62 92 Z",
   accessory: "M22 46 L78 46 L86 104 L14 104 Z M34 46 Q36 22 50 22 Q64 22 66 46 L60 46 Q58 29 50 29 Q42 29 40 46 Z",
+  swimwear: "M28 30 L72 30 L79 72 L54 74 L50 56 L46 74 L21 72 Z",
+  snow: "M31 38 L34 18 L40 18 L41 38 L59 38 L60 18 L66 18 L69 38 L76 116 L55 116 L50 64 L45 116 L24 116 Z",
+  slippers: "M8 92 Q26 90 40 74 Q58 72 78 84 Q93 90 93 104 L8 104 Z",
 };
 
 const DETAIL: Partial<Record<Kind, string>> = {
@@ -44,9 +47,12 @@ const DETAIL: Partial<Record<Kind, string>> = {
   sneakers: "M8 97 L93 97 M36 72 L30 80 M43 76 L37 85 M50 81 L45 89",
   shoes: "M10 101 L93 101 M46 82 Q40 90 44 101",
   boots: "M20 103 L93 103 M46 32 L44 60 L56 66",
+  swimwear: "M27 37 L73 37 M24 56 Q31 50 37 56 T48 56 M52 56 Q59 50 65 56 T76 56",
+  snow: "M31 44 L69 44 M50 44 L50 64 M25 104 L46 104 M54 104 L75 104",
+  slippers: "M8 98 L93 98 M40 74 Q36 84 44 92",
 };
 
-const STANDS = new Set<Kind>(["sneakers", "shoes", "boots", "sandals", "accessory"]);
+const STANDS = new Set<Kind>(["sneakers", "shoes", "boots", "sandals", "accessory", "slippers"]);
 
 export function GarmentArt({ kind, color, imageUrl, name }: { kind: Kind; color: Color; imageUrl?: string | null; name?: string }) {
   const label = name ?? KINDS[kind].label;

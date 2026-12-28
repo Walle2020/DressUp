@@ -79,8 +79,14 @@ export const garment = pgTable("garment", {
   imageUrl: text("image_url"),
   source: text().$type<"gmail" | "receipt" | "photo" | "manual" | "sample">().notNull(),
   // Imports arrive as "review": an order can be a gift or a return, so the owner confirms each one.
-  status: text().$type<"review" | "owned">().notNull(),
+  // "returned" is a return whose purchase has not been read yet. It is never shown.
+  status: text().$type<"review" | "owned" | "returned">().notNull(),
   purchasedOn: date("purchased_on"),
+  returnedOn: date("returned_on"),
+  // The shop's own words, used to match returns to purchases and to spot duplicates.
+  product: text(),
+  shade: text(),
+  orderNumber: text("order_number"),
   createdAt,
 }, (t) => [index("garment_user_idx").on(t.userId, t.status)]);
 

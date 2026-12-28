@@ -46,7 +46,7 @@ While the consent screen is in Testing, only listed test users can connect, and 
 - **AI reads, rules decide.** A model turns receipts and photos into structured garments (`lib/extract.ts`). Choosing outfits is ordinary code (`lib/stylist/engine.ts`): fast, free, testable and able to explain itself.
 - **Outfits** are scored on warmth against the feels-like temperature, dress level, rain, colour, and how recently you wore each piece. Weekends are more casual, and meeting titles such as "client" or "interview" raise the dress level (`lib/stylist/occasion.ts`). Calendar entries are never sent to the model or stored.
 - **Gaps** come from adding each of a list of staples to your wardrobe and measuring how much your outfits improve (`lib/stylist/gaps.ts`). The shop links are searches, not product picks.
-- **Imports wait for review**, because receipts include gifts and returns.
+- **Imports wait for review**, because receipts include gifts and returns. Return emails are matched to purchases (`lib/receipts.ts`) and flag the item; nothing is removed without you.
 - **Privacy.** Google tokens are encrypted in the database. The text of matching order emails is sent to the model, and only the clothing details are stored.
 
 ## Checks
