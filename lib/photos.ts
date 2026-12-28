@@ -1,8 +1,12 @@
 // Shared by the browser, which shrinks and crops photos, and the server, which has them read.
+import type { Color, Kind, Pattern } from "./wardrobe";
 
 /** Photos per request: enough for the reader to spot repeats, small enough for the request limit. */
 export const BATCH = 4;
-export const MAX_PHOTOS = 60;
+/** About a year of photos of one person. */
+export const MAX_PHOTOS = 400;
+/** Batches read at the same time. */
+export const LANES = 3;
 
 const PATCH = 28;
 const MAX_PATCHES = 1568;
@@ -41,4 +45,37 @@ export function cropArea(box: Box, read: { width: number; height: number }, orig
 }
 
 export interface Picture { id: string; photo: number; box: Box }
-export type PhotoResult = { error: string } | { found: number; seenAgain: number; groups: number; pictures: Picture[] };
+/** A photo where several people share the focus, with a box round each. Only the owner can say which is them. */
+export interface Group { photo: number; people: Box[] }
+export type PhotoResult = { error: string } | { found: number; seenAgain: number; groups: Group[]; pictures: Picture[] };
+
+/** Side of the tiny color copy used to spot repeats. */
+export const THUMB = 16;
+
+/**
+ * Whether two tiny copies show the same shot. Strict about any one spot changing:
+ * mirror photos in the same room differ only in the clothes, and those must both be read.
+ */
+export function samePicture(a: Uint8ClampedArray, b: Uint8ClampedArray): boolean {
+  let total = 0;
+  for (let i = 0; i < a.length; i += 4) {
+    const spot = Math.abs(a[i] - b[i]) + Math.abs(a[i + 1] - b[i + 1]) + Math.abs(a[i + 2] - b[i + 2]);
+    if (spot > 110) return false;
+    total += spot;
+  }
+  return total / (a.length / 4) < 18;
+}
+
+interface Seen { id: string; name: string; kind: Kind; color: Color; pattern: Pattern; source: string }
+
+/**
+ * Finds the garment a photo item already is. The reader links repeats itself, but only to the list it was given.
+ * Batches are read side by side, so anything another batch added meanwhile is compared here instead.
+ * Those photos were taken around the same time, so the same type, color and pattern is almost always the same garment.
+ */
+export function alreadyHave<T extends Seen>(item: Omit<Seen, "id" | "source"> & { sameAs: string | null }, now: T[], listed: Set<string>): T | undefined {
+  const alike = (g: T) => g.source === "photo" && g.kind === item.kind && g.color === item.color;
+  return now.find((g) => g.id === item.sameAs)
+    ?? now.find((g) => alike(g) && g.name.toLowerCase() === item.name.toLowerCase())
+    ?? now.find((g) => alike(g) && g.pattern === item.pattern && !listed.has(g.id));
+}

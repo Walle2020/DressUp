@@ -5,7 +5,7 @@ import { getGarments } from "@/lib/data";
 import { getDb, schema } from "@/lib/db";
 import { canUseAi } from "@/lib/env";
 import { extractFromPhotos } from "@/lib/extract";
-import { BATCH, type PhotoResult, type Picture } from "@/lib/photos";
+import { alreadyHave, BATCH, type PhotoResult, type Picture } from "@/lib/photos";
 
 const { garment } = schema;
 const reply = (body: PhotoResult, status = 200) => Response.json(body, { status });
@@ -16,24 +16,28 @@ export async function POST(request: Request) {
   if (!user) return reply({ error: "You are signed out. Sign in and choose the photos again." }, 401);
   if (!canUseAi(user)) return reply({ error: "Reading photos is not switched on for this account." }, 403);
 
-  const files = (await request.formData()).getAll("photo").filter((f) => f instanceof File);
+  const form = await request.formData();
+  const files = form.getAll("photo").filter((f) => f instanceof File);
   const photos = await Promise.all(files.map(async (f) => new Uint8Array(await f.arrayBuffer())));
   const jpeg = (p: Uint8Array) => p[0] === 0xff && p[1] === 0xd8 && p.length < 1_500_000;
   if (!photos.length || photos.length > BATCH || !photos.every(jpeg)) return reply({ error: "Those photos could not be read." }, 400);
 
   try {
     // Sample clothes are nobody's, so a real photo must not be matched to one.
-    const wardrobe = (await getGarments(user.id)).filter((g) => g.source !== "sample");
-    const { items, groups } = await extractFromPhotos(photos, wardrobe);
+    const real = async () => (await getGarments(user.id)).filter((g) => g.source !== "sample");
+    const listed = await real();
+    const { items, groups } = await extractFromPhotos(photos, listed, form.get("cutOut") === "1");
+    const knew = new Set(listed.map((g) => g.id));
     const db = await getDb();
     const pictures: Picture[] = [];
     let found = 0;
     let seenAgain = 0;
     await db.transaction(async (tx) => {
-      for (const { sameAs, photo, box, timesSeen, ...item } of items) {
-        // The reader is told to link repeats itself. This catches the plain ones it misses.
-        const match = wardrobe.find((g) => g.id === sameAs)
-          ?? wardrobe.find((g) => g.source === "photo" && g.kind === item.kind && g.color === item.color && g.name.toLowerCase() === item.name.toLowerCase());
+      // Batches are read side by side but saved one at a time, so each sees what the last one added.
+      await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${`photos:${user.id}`}))`);
+      const now = (await tx.select().from(garment).where(eq(garment.userId, user.id))).filter((g) => g.source !== "sample" && g.status !== "returned");
+      for (const { photo, box, timesSeen, ...item } of items) {
+        const match = alreadyHave(item, now, knew);
         if (match) {
           seenAgain++;
           await tx.update(garment).set({ seen: sql`${garment.seen} + ${timesSeen}` }).where(and(eq(garment.id, match.id), eq(garment.userId, user.id)));
@@ -45,7 +49,9 @@ export async function POST(request: Request) {
         const [row] = await tx.insert(garment).values({
           id, userId: user.id, name, brand, kind, color, pattern, warmth, formality, waterproof, seen: timesSeen, source: "photo", status: "review",
         }).returning();
-        wardrobe.push(row);
+        now.push(row);
+        // Two alike in one batch were told apart by the reader, so they must not be merged here.
+        knew.add(id);
         pictures.push({ id, photo: photo - 1, box });
         found++;
       }
@@ -55,4 +61,17 @@ export async function POST(request: Request) {
     console.error("Photos could not be read", error);
     return reply({ error: "These photos could not be read just now." }, 502);
   }
+}
+
+/** Stores the small crops the browser cut from its own copy of the photos. */
+export async function PUT(request: Request) {
+  const user = await currentUser();
+  const pictures: unknown = await request.json().catch(() => null);
+  if (!user || !Array.isArray(pictures)) return new Response(null, { status: 400 });
+  const db = await getDb();
+  for (const { id, image } of pictures.slice(0, 60)) {
+    if (typeof image !== "string" || image.length > 160_000 || !/^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(image)) continue;
+    await db.update(garment).set({ imageUrl: image }).where(and(eq(garment.id, String(id)), eq(garment.userId, user.id)));
+  }
+  return new Response(null, { status: 204 });
 }

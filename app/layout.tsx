@@ -4,6 +4,7 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 import { GarmentDefs } from "@/components/garment-art";
 import { MailCheck } from "@/components/mail";
+import { PhotoStrip } from "@/components/photos";
 import { Nav } from "@/components/nav";
 import { currentUser } from "@/lib/auth";
 import { getProfile } from "@/lib/data";
@@ -38,6 +39,7 @@ export default async function Layout({ children }: { children: ReactNode }) {
           </div>
         </header>
         {user && !user.isAnonymous && <MailCheck due={due} />}
+        {user && <PhotoStrip />}
         <main>{children}</main>
       </body>
     </html>

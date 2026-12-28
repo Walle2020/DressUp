@@ -1,6 +1,7 @@
 import Link from "next/link";
-import { GoogleButton, PhotoImport, ReceiptImport } from "@/components/client";
+import { GoogleButton, ReceiptImport } from "@/components/client";
 import { CheckMail } from "@/components/mail";
+import { PhotoImport } from "@/components/photos";
 import { GarmentFields } from "@/components/garment-fields";
 import { requireUser } from "@/lib/auth";
 import { getProfile } from "@/lib/data";
@@ -21,9 +22,10 @@ export default async function Add() {
       <div className="ways section">
         <section className="way first">
           <h2>Photos of you</h2>
-          <p>Choose up to 60 at once: mirror photos, holidays, nights out. DressUp picks out the clothes and matches repeats. On an iPhone, search your library for your own name first.</p>
-          <p className="small">Clothes on a rail or bed work too, and so do screenshots of orders. The photos are sent to an AI service to be read. DressUp keeps only a small crop of each garment.</p>
-          <PhotoImport disabled={!ai} />
+          <p>Choose up to 400 at once, about a year. DressUp skips repeats, picks out the clothes, and asks you to point yourself out in group photos.</p>
+          <p className="small">On an iPhone, search for your own name when the photos open, then slide across the pictures to select many. A big selection can take a minute to arrive.</p>
+          <p className="small">Choose photos you are in. Clothes on a rail or bed work too, and so do screenshots of orders. An AI service reads the photos. DressUp doesn&apos;t recognise faces, and keeps only a small crop of each garment.</p>
+          <PhotoImport disabled={!ai} account={user.id} />
         </section>
         <section className="way">
           <h2>Order emails</h2>

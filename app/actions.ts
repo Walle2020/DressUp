@@ -195,23 +195,6 @@ export async function ownStaple(name: string) {
   refresh();
 }
 
-/** Stores the small crops the browser cut from its own copy of the photos. */
-export async function savePictures(pictures: { id: string; image: string }[]) {
-  const user = await requireUser();
-  if (!Array.isArray(pictures)) return;
-  const db = await getDb();
-  for (const { id, image } of pictures.slice(0, 60)) {
-    if (typeof image !== "string" || image.length > 160_000 || !/^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(image)) continue;
-    await db.update(garment).set({ imageUrl: image }).where(and(eq(garment.id, String(id)), eq(garment.userId, user.id)));
-  }
-}
-
-/** Refreshes the pages once a run of photo batches is over. */
-export async function photosDone() {
-  await requireUser();
-  refresh();
-}
-
 export async function setMailAuto(on: boolean) {
   const user = await requireUser();
   await (await getDb()).update(profile).set({ mailAuto: on === true }).where(eq(profile.userId, user.id));
