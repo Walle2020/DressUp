@@ -60,6 +60,7 @@ Commission never affects which pieces are suggested. Shop links must be used exa
 - **Photos** are shrunk in the browser and read four at a time (`app/api/photos/route.ts`). Group photos are skipped, nobody is identified, and only a small crop of each garment is kept.
 - **Gender, age and style** (`lib/person.ts`). Department decides which clothes are suggested. A stated style counts for a lot. Age only sets a starting price range and settles near ties.
 - **Gaps** come from adding each of a list of staples to your wardrobe and measuring how much your outfits improve (`lib/stylist/gaps.ts`). Products come from `lib/shop.ts`, which keeps only the right garment from shops with good ratings.
+- **Gmail is read automatically** once connected (`components/mail.tsx`, `app/api/mail/route.ts`): three years the first time, then only new mail, at most every six hours while someone is on the site. It can be stopped, or turned off under You.
 - **Imports wait for review**, because receipts include gifts and returns. Return emails are matched to purchases (`lib/receipts.ts`) and flag the item; nothing is removed without you.
 - **Privacy.** Google tokens are encrypted in the database. The text of matching order emails and the photos you pick are sent to the model. Only clothing details and garment crops are stored. Product searches carry the garment, department, country and price range, never who is asking.
 
@@ -74,4 +75,4 @@ After changing `lib/db/schema.ts`, run `npm run db:generate` and commit the new 
 
 ## Not built yet
 
-Background syncing; receipt forwarding by email; separate photo storage (crops are kept in the database); sizes. Forecasts come from [Open-Meteo](https://open-meteo.com/), whose free service is for non-commercial use, so move to its paid plan before the Shop page earns money.
+Checking mail while nobody is on the site; receipt forwarding by email; separate photo storage (crops are kept in the database); sizes. Forecasts come from [Open-Meteo](https://open-meteo.com/), whose free service is for non-commercial use, so move to its paid plan before the Shop page earns money.

@@ -29,6 +29,13 @@
       "when": 1798484038964,
       "tag": "0003_learning_and_shopping",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1798490659273,
+      "tag": "0004_automatic_mail",
+      "breakpoints": true
     }
   ]
 }

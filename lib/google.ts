@@ -51,13 +51,13 @@ const PURCHASE =
 const RETURN = "subject:(return OR returned OR returns OR refund OR refunded OR exchange OR exchanged OR cancelled OR canceled)";
 const GARMENTS =
   "{shirt shirts tee t-shirt polo blouse sweater cardigan hoodie jacket coat blazer suit pants pant jeans chino chinos trousers leggings shorts skirt dress sneakers shoes boots}";
-const RECEIPT_QUERY = `newer_than:3y -category:promotions -from:me {${PURCHASE} ${RETURN}} ${GARMENTS}`;
+const receiptQuery = (since: string) => `${since} -category:promotions -from:me {${PURCHASE} ${RETURN}} ${GARMENTS}`;
 
 const GMAIL = "https://gmail.googleapis.com/gmail/v1/users/me/messages";
 
-export async function listReceipts(pageToken?: string) {
+export async function listReceipts(since: string, pageToken?: string) {
   const accessToken = await token();
-  const params: [string, string][] = [["q", RECEIPT_QUERY], ["maxResults", "8"]];
+  const params: [string, string][] = [["q", receiptQuery(since)], ["maxResults", "8"]];
   if (pageToken) params.push(["pageToken", pageToken]);
   const page = await get<{ messages?: { id: string }[]; nextPageToken?: string }>(accessToken, GMAIL, params);
   return { ids: (page.messages ?? []).map((m) => m.id), nextPageToken: page.nextPageToken, read: (id: string) => readReceipt(accessToken, id) };

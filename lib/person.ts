@@ -8,7 +8,7 @@ export const STYLES = {
   classic: "Classic and tailored",
   minimal: "Minimal and simple",
   relaxed: "Relaxed and comfortable",
-  bold: "Colour and pattern",
+  bold: "Color and pattern",
   sporty: "Sporty",
 } as const;
 export type StyleKey = keyof typeof STYLES;

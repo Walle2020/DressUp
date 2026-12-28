@@ -10,12 +10,11 @@ import { isDay, isTimezone } from "@/lib/dates";
 import { BASICS } from "@/lib/basics";
 import { getDb, schema } from "@/lib/db";
 import type { Garment } from "@/lib/db/schema";
-import { trustedImage } from "@/lib/email";
 import { canUseAi } from "@/lib/env";
-import { extractFromReceipt, type ExtractedItem, type ExtractedReceiptItem } from "@/lib/extract";
-import { GoogleAccessError, listReceipts } from "@/lib/google";
+import { extractFromReceipt } from "@/lib/extract";
+import { saveImport } from "@/lib/importer";
+import type { ImportResult } from "@/lib/mail";
 import { isAgeRange, isSpend, isStyle } from "@/lib/person";
-import { reconcile } from "@/lib/receipts";
 import { SAMPLE } from "@/lib/sample";
 import { STAPLES } from "@/lib/stylist/gaps";
 import { isReason } from "@/lib/stylist/learn";
@@ -23,7 +22,7 @@ import { isOccasion } from "@/lib/stylist/occasion";
 import { findPlace } from "@/lib/stylist/weather";
 import { isColor, isKind, isPattern, KINDS } from "@/lib/wardrobe";
 
-const { garment, importedEmail, profile, verdict, wear } = schema;
+const { garment, profile, verdict, wear } = schema;
 type NewGarment = typeof garment.$inferInsert;
 
 const refresh = () => revalidatePath("/", "layout");
@@ -121,7 +120,7 @@ export async function saveGarment(_: FormState, form: FormData): Promise<FormSta
   const kind = form.get("kind");
   const color = form.get("color");
   if (!name) return { error: "Give it a name you'll recognise." };
-  if (!isKind(kind) || !isColor(color)) return { error: "Choose a type and a colour." };
+  if (!isKind(kind) || !isColor(color)) return { error: "Choose a type and a color." };
   const number = (field: string, min: number, max: number, fallback: number) => {
     const raw = form.get(field);
     const n = raw === null || raw === "" ? NaN : Number(raw);
@@ -213,89 +212,10 @@ export async function photosDone() {
   refresh();
 }
 
-type Details = { source: NewGarment["source"]; image: (item: ExtractedItem) => string | null };
-
-/** Saves what one email, receipt or photo means for the wardrobe, and updates `known` to match. */
-async function saveImport(
-  userId: string, known: Garment[], items: ExtractedReceiptItem[], day: string | null, details: Details, messageId?: string,
-): Promise<{ found: number; returned: number }> {
-  const today = new Date().toISOString().slice(0, 10);
-  const { add, flag, drop } = reconcile(known, items, day ?? today, day !== null);
-  const rows = add.map(({ item, status, purchasedOn, returnedOn }): NewGarment => {
-    const { name, brand, kind, color, pattern, warmth, formality, waterproof, product, shade, orderNumber } = item;
-    return {
-      id: randomUUID(), userId, name, brand, kind, color, pattern, warmth, formality, waterproof, product, shade, orderNumber,
-      imageUrl: details.image(item), source: details.source, status, purchasedOn, returnedOn,
-    };
-  });
-  const saved = await (await getDb()).transaction(async (tx) => {
-    if (drop.length) await tx.delete(garment).where(and(eq(garment.userId, userId), inArray(garment.id, drop)));
-    // Goes back to review rather than disappearing: the match could be wrong.
-    for (const { id, returnedOn } of flag) {
-      await tx.update(garment).set({ returnedOn, status: "review" }).where(and(eq(garment.id, id), eq(garment.userId, userId)));
-    }
-    if (messageId) await tx.insert(importedEmail).values({ userId, messageId }).onConflictDoNothing();
-    return rows.length ? tx.insert(garment).values(rows).returning() : [];
-  });
-  for (const k of known) {
-    const hit = flag.find((f) => f.id === k.id);
-    if (hit) Object.assign(k, { returnedOn: hit.returnedOn, status: "review" });
-  }
-  known.splice(0, known.length, ...known.filter((k) => !drop.includes(k.id)), ...saved);
-  return {
-    found: rows.filter((r) => r.status === "review").length,
-    returned: flag.length + rows.filter((r) => r.status === "review" && r.returnedOn).length,
-  };
-}
-
-export type ImportResult = { error: string } | { found: number; returned: number; checked: number; failed: number; next?: string };
-
-/** Reads one page of receipts. The browser calls this repeatedly, so it can show progress and be stopped. */
-export async function scanGmail(pageToken?: string): Promise<ImportResult> {
+export async function setMailAuto(on: boolean) {
   const user = await requireUser();
-  if (!canUseAi(user)) return { error: AI_OFF };
-  const db = await getDb();
-  try {
-    const page = await listReceipts(pageToken);
-    const done = page.ids.length
-      ? await db.select({ id: importedEmail.messageId }).from(importedEmail)
-          .where(and(eq(importedEmail.userId, user.id), inArray(importedEmail.messageId, page.ids)))
-      : [];
-    const fresh = page.ids.filter((id) => !done.some((d) => d.id === id));
-    const read = await Promise.allSettled(
-      fresh.map(async (id) => {
-        const mail = await page.read(id);
-        const items = mail.text ? await extractFromReceipt(`From: ${mail.from}\nSubject: ${mail.subject}\n\n${mail.text}`) : [];
-        return { id, mail, items };
-      }),
-    );
-    const known = await getImportHistory(user.id);
-    let found = 0;
-    let returned = 0;
-    let failed = 0;
-    for (const result of read) {
-      if (result.status === "rejected") {
-        if (result.reason instanceof GoogleAccessError) throw result.reason;
-        console.error("Receipt could not be read", result.reason);
-        failed++;
-        continue;
-      }
-      const { id, mail, items } = result.value;
-      const saved = await saveImport(user.id, known, items, mail.date, { source: "gmail", image: (i) => trustedImage(i.imageUrl, mail.text) }, id);
-      found += saved.found;
-      returned += saved.returned;
-    }
-    // One bad receipt should not stop the scan, but a whole batch failing means the service is down.
-    if (failed >= 3 && failed === fresh.length) {
-      return { error: "The receipts were found but could not be read. Try again in a few minutes." };
-    }
-    refresh();
-    return { found, returned, checked: page.ids.length, failed, next: page.nextPageToken };
-  } catch (error) {
-    if (error instanceof GoogleAccessError) return { error: "Google access has expired or was not granted. Connect Google again." };
-    console.error("Gmail scan failed", error);
-    return { error: "Gmail is not responding. Try again in a few minutes." };
-  }
+  await (await getDb()).update(profile).set({ mailAuto: on === true }).where(eq(profile.userId, user.id));
+  refresh();
 }
 
 export async function importReceiptText(text: string): Promise<ImportResult> {

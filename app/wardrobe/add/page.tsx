@@ -1,7 +1,9 @@
 import Link from "next/link";
-import { GmailScan, GoogleButton, PhotoImport, ReceiptImport } from "@/components/client";
+import { GoogleButton, PhotoImport, ReceiptImport } from "@/components/client";
+import { CheckMail } from "@/components/mail";
 import { GarmentFields } from "@/components/garment-fields";
 import { requireUser } from "@/lib/auth";
+import { getProfile } from "@/lib/data";
 import { canUseAi, googleConfigured } from "@/lib/env";
 import { googleConnected } from "@/lib/google";
 
@@ -9,6 +11,8 @@ export default async function Add() {
   const user = await requireUser();
   const ai = canUseAi(user);
   const connected = googleConfigured && !user.isAnonymous && (await googleConnected());
+  const { mailAuto, mailCheckedAt, timezone } = await getProfile(user.id);
+  const checked = mailCheckedAt && new Intl.DateTimeFormat("en", { timeZone: timezone, dateStyle: "medium", timeStyle: "short" }).format(mailCheckedAt);
   return (
     <div className="wide page">
       <h1>Add your clothes</h1>
@@ -23,11 +27,11 @@ export default async function Add() {
         </section>
         <section className="way">
           <h2>Order emails</h2>
-          <p>DressUp reads order and return emails from the last three years in Gmail. It can&apos;t send, change or delete mail, and keeps the clothing details, not the emails.</p>
+          <p>Once Gmail is connected, DressUp reads three years of order and return emails by itself, then looks for new ones when you visit. An AI service reads them. DressUp can&apos;t send, change or delete mail, and keeps the clothing details, not the emails.</p>
           {!googleConfigured ? <p className="soft">Google is not set up on this site yet.</p>
             : user.isAnonymous ? <GoogleButton mode="sign-in">Sign in with Google</GoogleButton>
             : !connected ? <GoogleButton mode="connect">Connect Gmail and Calendar</GoogleButton>
-            : <GmailScan disabled={!ai} />}
+            : <><p>Connected.{!mailAuto && " Automatic checks are off. You can turn them on under You."}{checked && ` Last checked ${checked}.`}</p><div><CheckMail disabled={!ai} /></div></>}
         </section>
         <section className="way">
           <h2>Everyday basics</h2>

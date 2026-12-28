@@ -71,6 +71,10 @@ code { font-size: 0.9em; overflow-wrap: anywhere; }
 .brief h1 { max-width: 17ch; }
 .brief > p { font-size: 1.06rem; }
 .chips { display: flex; gap: 0.5rem; overflow-x: auto; scrollbar-width: none; margin-inline: calc(-1 * var(--gutter)); padding: 0.4rem var(--gutter); }
+.views { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.25rem 1.25rem; margin-block: 1.5rem 0.4rem; }
+.views span { color: var(--soft); }
+.views a { text-decoration: none; color: var(--soft); padding-block: 0.25rem; border-bottom: 2px solid transparent; }
+.views a[aria-current] { color: var(--ink); font-weight: 600; border-color: var(--ink); }
 .chips::-webkit-scrollbar { display: none; }
 .chips a { flex: none; padding: 0.5rem 1rem; border-radius: 99px; background: rgb(0 0 0 / 0.06); text-decoration: none; font-size: 0.92rem; }
 .chips a:hover { background: rgb(0 0 0 / 0.11); }
@@ -115,6 +119,11 @@ code { font-size: 0.9em; overflow-wrap: anywhere; }
 .tile small { display: block; color: var(--soft); line-height: 1.4; }
 .tile .warn { color: var(--alert); }
 
+.mail { background: var(--ink); color: #fff; }
+.mail > .wide { display: flex; align-items: center; justify-content: space-between; gap: 0.25rem 1.5rem; min-height: 3rem; padding-block: 0.35rem; }
+.mail p { margin: 0; font-size: 0.95rem; }
+.mail .row { flex: none; flex-wrap: nowrap; }
+.mail .button { background: #fff; color: var(--ink); }
 .banner { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.75rem 1.5rem; background: var(--tile); border-radius: var(--radius); padding: 1rem 1.25rem; margin-block: 0.75rem; }
 .banner p { margin: 0; }
 .empty { background: var(--tile); border-radius: 22px; padding: clamp(1.5rem, 5vw, 3rem); margin-block: 1.5rem; }

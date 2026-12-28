@@ -5,11 +5,12 @@ import { useRouter } from "next/navigation";
 import { useFormStatus } from "react-dom";
 import { useActionState, useEffect, useRef, useState, useTransition, type ReactNode } from "react";
 import {
-  importReceiptText, loadSample, photosDone, saveGarment, savePictures, saveSettings, scanGmail, setTimezone,
-  type FormState, type ImportResult,
+  importReceiptText, loadSample, photosDone, saveGarment, savePictures, saveSettings, setTimezone,
+  type FormState,
 } from "@/app/actions";
 import { authClient } from "@/lib/auth-client";
 import { GOOGLE_SCOPES } from "@/lib/google-scopes";
+import type { ImportResult } from "@/lib/mail";
 import { REASONS } from "@/lib/stylist/learn";
 import { BATCH, cropArea, MAX_PHOTOS, readingSize, type PhotoResult } from "@/lib/photos";
 
@@ -65,7 +66,7 @@ export function SignIn({ google }: { google: boolean }) {
     router.replace("/");
   });
   const signIn = () => start(async () => {
-    const { error } = await authClient.signIn.social({ provider: "google", callbackURL: "/" });
+    const { error } = await authClient.signIn.social({ provider: "google", scopes: GOOGLE_SCOPES, callbackURL: "/" });
     if (error) setError("Google sign-in did not start. Try again.");
   });
   return (
@@ -76,6 +77,7 @@ export function SignIn({ google }: { google: boolean }) {
           Try a sample wardrobe
         </button>
       </div>
+      {google && <p className="small">Google will ask to let DressUp read your Gmail and Calendar. It finds clothes in your order emails, using an AI service, and checks for new ones when you visit. It can&apos;t send, change or delete anything.</p>}
       {error && <p className="error" role="alert">{error}</p>}
     </div>
   );
@@ -85,7 +87,7 @@ export function GoogleButton({ mode, children }: { mode: "sign-in" | "connect"; 
   const [error, setError] = useState<string>();
   const go = async () => {
     const { error } = mode === "sign-in"
-      ? await authClient.signIn.social({ provider: "google", callbackURL: "/wardrobe/add" })
+      ? await authClient.signIn.social({ provider: "google", scopes: GOOGLE_SCOPES, callbackURL: "/wardrobe/add" })
       : await authClient.linkSocial({ provider: "google", scopes: GOOGLE_SCOPES, callbackURL: "/wardrobe/add" });
     if (error) setError("Google did not open. Try again.");
   };
@@ -119,47 +121,7 @@ function Result({ result }: { result?: ImportResult }) {
         ? <>Found {result.found} {result.found === 1 ? "item" : "items"}. <Link href="/wardrobe/review">Review them</Link></>
         : "No new clothes found."}
       {result.returned > 0 && ` ${result.returned} ${result.returned === 1 ? "has" : "have"} a return email, so check ${result.returned === 1 ? "it" : "them"} first.`}
-      {result.failed > 0 && ` ${result.failed} could not be read. Scan again to retry them.`}
     </p>
-  );
-}
-
-export function GmailScan({ disabled }: { disabled: boolean }) {
-  const [result, setResult] = useState<ImportResult>();
-  const [progress, setProgress] = useState<{ checked: number; found: number }>();
-  const stop = useRef(false);
-
-  const scan = async () => {
-    stop.current = false;
-    setResult(undefined);
-    let checked = 0, found = 0, returned = 0, failed = 0;
-    let next: string | undefined;
-    setProgress({ checked, found });
-    try {
-      do {
-        const page = await scanGmail(next);
-        if ("error" in page) { setResult(page); return; }
-        checked += page.checked; found += page.found; returned += page.returned; failed += page.failed; next = page.next;
-        setProgress({ checked, found });
-      } while (next && !stop.current);
-      setResult({ checked, found, returned, failed });
-    } catch {
-      setResult({ error: "The connection dropped. Anything already found is saved. Scan again to continue." });
-    } finally {
-      setProgress(undefined);
-    }
-  };
-
-  return (
-    <div className="stack">
-      {progress ? (
-        <div className="row">
-          <p role="status">{progress.checked} emails read, {progress.found} items found</p>
-          <button type="button" className="button quiet" onClick={() => { stop.current = true; }}>Stop after this batch</button>
-        </div>
-      ) : <div><button type="button" className="button" onClick={scan} disabled={disabled}>Scan Gmail</button></div>}
-      <Result result={result} />
-    </div>
   );
 }
 

@@ -1,4 +1,5 @@
-import { GoogleButton, SettingsForm, SignOut } from "@/components/client";
+import { setMailAuto } from "../actions";
+import { ActionButton, GoogleButton, SettingsForm, SignOut } from "@/components/client";
 import { ProfileFields } from "@/components/profile-fields";
 import { requireUser } from "@/lib/auth";
 import { getProfile } from "@/lib/data";
@@ -25,6 +26,12 @@ export default async function You() {
             : <GoogleButton mode="connect">{connected ? "Reconnect Google" : "Connect Gmail and Calendar"}</GoogleButton>)}
           <SignOut />
         </div>
+        {connected && (
+          <p className="section">
+            {profile.mailAuto ? "DressUp checks your Gmail for new order emails when you visit. " : "DressUp only checks your Gmail when you ask it to. "}
+            <ActionButton className="link" action={setMailAuto.bind(null, !profile.mailAuto)}>{profile.mailAuto ? "Turn off automatic checks" : "Turn on automatic checks"}</ActionButton>
+          </p>
+        )}
       </section>
     </div>
   );

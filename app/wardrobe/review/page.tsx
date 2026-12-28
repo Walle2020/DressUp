@@ -4,13 +4,16 @@ import { PickForm } from "@/components/client";
 import { GarmentArt } from "@/components/garment-art";
 import { requireUser } from "@/lib/auth";
 import { getGarments } from "@/lib/data";
+import { bucketsOf } from "@/lib/buckets";
 import { format } from "@/lib/dates";
 
 export default async function Review() {
   const user = await requireUser();
   const waiting = (await getGarments(user.id)).filter((g) => g.status === "review");
   if (!waiting.length) redirect("/wardrobe");
-  const returns = waiting.filter((g) => g.returnedOn).length;
+  const back = waiting.filter((g) => g.returnedOn);
+  const returns = back.length;
+  const groups = [...(returns ? [{ key: "back", title: "Probably sent back", items: back }] : []), ...bucketsOf(waiting.filter((g) => !g.returnedOn), "type")];
   const on = (day: string) => format(day, { day: "numeric", month: "short", year: "numeric" });
   return (
     <div className="wide page">
@@ -20,8 +23,11 @@ export default async function Review() {
         {returns > 0 && ` ${returns === 1 ? "One has" : `${returns} have`} a return email, so ${returns === 1 ? "it is" : "they are"} already unticked.`}
       </p>
       <PickForm action={finishReview} field="keep" kind="review">
-        <ul className="grid section">
-          {[...waiting].sort((a, b) => Number(Boolean(b.returnedOn)) - Number(Boolean(a.returnedOn))).map((g) => (
+        {groups.map(({ key, title, items }) => (
+          <section key={key} className="section">
+            <h2>{title}</h2>
+            <ul className="grid">
+          {items.map((g) => (
             <li key={g.id}>
               <label className="tile pick">
                 <input type="hidden" name="shown" value={g.id} />
@@ -33,7 +39,9 @@ export default async function Review() {
               </label>
             </li>
           ))}
-        </ul>
+            </ul>
+          </section>
+        ))}
       </PickForm>
     </div>
   );

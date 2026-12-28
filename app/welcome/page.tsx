@@ -28,7 +28,7 @@ export default async function Welcome() {
         </ul>
       </section>
       <section className="wide steps section">
-        <div><h2>Your clothes, collected</h2><p className="soft">Choose photos of yourself and scan your order emails. DressUp lists what it finds and you confirm what is yours.</p></div>
+        <div><h2>Your clothes, collected</h2><p className="soft">DressUp reads your order emails and any photos you choose, sorts what it finds, and asks you to confirm what is yours.</p></div>
         <div><h2>Two outfits a day</h2><p className="soft">Each fits the forecast, the kind of day and your calendar, and says why it was picked.</p></div>
         <div><h2>Buy less, better</h2><p className="soft">See the few pieces that would make the most new outfits with what you have.</p></div>
       </section>

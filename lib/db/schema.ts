@@ -76,6 +76,12 @@ export const profile = pgTable("profile", {
   /** Two-letter country, so shops that don't deliver there are left out. */
   country: text(),
   onboarded: boolean().notNull().default(false),
+  /** Whether order emails are read without being asked. */
+  mailAuto: boolean("mail_auto").notNull().default(true),
+  /** The last check, whether or not it finished. */
+  mailCheckedAt: timestamp("mail_checked_at", { withTimezone: true }),
+  /** Everything before this has been read. Later checks start here. */
+  mailThrough: timestamp("mail_through", { withTimezone: true }),
 });
 
 export const garment = pgTable("garment", {

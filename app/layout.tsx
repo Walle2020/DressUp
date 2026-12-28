@@ -3,8 +3,13 @@ import { Instrument_Sans } from "next/font/google";
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { GarmentDefs } from "@/components/garment-art";
+import { MailCheck } from "@/components/mail";
 import { Nav } from "@/components/nav";
 import { currentUser } from "@/lib/auth";
+import { getProfile } from "@/lib/data";
+import { canUseAi, googleConfigured } from "@/lib/env";
+import { googleConnected } from "@/lib/google";
+import { isDue } from "@/lib/mail";
 import "./globals.css";
 
 const font = Instrument_Sans({ subsets: ["latin"], variable: "--font" });
@@ -13,8 +18,15 @@ export const metadata: Metadata = { title: "DressUp", description: "What to wear
 export const viewport: Viewport = { themeColor: "#ffffff", viewportFit: "cover" };
 export const dynamic = "force-dynamic";
 
+/** Cheapest questions first: this runs on every page. */
+async function mailDue(user: Awaited<ReturnType<typeof currentUser>>) {
+  if (!user || user.isAnonymous || !googleConfigured || !canUseAi(user)) return false;
+  return isDue(await getProfile(user.id)) && (await googleConnected());
+}
+
 export default async function Layout({ children }: { children: ReactNode }) {
   const user = await currentUser();
+  const due = await mailDue(user);
   return (
     <html lang="en" className={font.variable}>
       <body>
@@ -25,6 +37,7 @@ export default async function Layout({ children }: { children: ReactNode }) {
             {user && <Nav />}
           </div>
         </header>
+        {user && !user.isAnonymous && <MailCheck due={due} />}
         <main>{children}</main>
       </body>
     </html>

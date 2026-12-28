@@ -17,7 +17,7 @@ export function GarmentFields({ garment }: { garment?: Garment }) {
             {KIND_KEYS.map((k) => <option key={k} value={k}>{KINDS[k].label}</option>)}
           </select>
         </label>
-        <label className="field">Colour
+        <label className="field">Color
           <select name="color" defaultValue={garment?.color ?? "navy"}>
             {COLOR_KEYS.map((c) => <option key={c} value={c}>{capital(c)}</option>)}
           </select>
