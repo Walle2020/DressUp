@@ -1,0 +1,61 @@
+import "server-only";
+import { randomBytes } from "node:crypto";
+import { betterAuth } from "better-auth";
+import { drizzleAdapter } from "better-auth/adapters/drizzle";
+import { nextCookies } from "better-auth/next-js";
+import { anonymous } from "better-auth/plugins/anonymous";
+import { and, eq, ne } from "drizzle-orm";
+import { headers } from "next/headers";
+import { redirect } from "next/navigation";
+import { cache } from "react";
+import { getDb, schema } from "./db";
+import { googleConfigured, missingSetup } from "./env";
+
+async function create() {
+  const db = await getDb();
+  return betterAuth({
+    database: drizzleAdapter(db, { provider: "pg", schema }),
+    // In development a new secret per process is fine: it only signs you out on restart.
+    secret: process.env.BETTER_AUTH_SECRET ?? (process.env.VERCEL ? undefined : randomBytes(32).toString("hex")),
+    socialProviders: googleConfigured
+      ? {
+          google: {
+            clientId: process.env.GOOGLE_CLIENT_ID!,
+            clientSecret: process.env.GOOGLE_CLIENT_SECRET!,
+            accessType: "offline",
+            prompt: "select_account consent",
+          },
+        }
+      : {},
+    // Google tokens can read mail, so they are never stored in plain text.
+    account: { encryptOAuthTokens: true },
+    plugins: [
+      anonymous({
+        // Someone who tried the sample first keeps what they added themselves.
+        onLinkAccount: async ({ anonymousUser, newUser }) => {
+          await db
+            .update(schema.garment)
+            .set({ userId: newUser.user.id })
+            .where(and(eq(schema.garment.userId, anonymousUser.user.id), ne(schema.garment.source, "sample")));
+        },
+      }),
+      nextCookies(),
+    ],
+  });
+}
+
+type Auth = Awaited<ReturnType<typeof create>>;
+const store = globalThis as unknown as { dressupAuth?: Promise<Auth> };
+export const getAuth = () => (store.dressupAuth ??= create());
+
+export const currentUser = cache(async () => {
+  if (missingSetup().length) return null;
+  const session = await (await getAuth()).api.getSession({ headers: await headers() });
+  return session?.user ?? null;
+});
+
+export async function requireUser() {
+  const user = await currentUser();
+  if (!user) redirect("/welcome");
+  return user;
+}

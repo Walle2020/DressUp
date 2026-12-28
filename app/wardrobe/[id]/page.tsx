@@ -1,0 +1,26 @@
+import { notFound } from "next/navigation";
+import { removeGarment } from "../../actions";
+import { ActionButton } from "@/components/client";
+import { GarmentArt } from "@/components/garment-art";
+import { GarmentFields } from "@/components/garment-fields";
+import { requireUser } from "@/lib/auth";
+import { getGarments, getWears } from "@/lib/data";
+
+export default async function Edit({ params }: { params: Promise<{ id: string }> }) {
+  const user = await requireUser();
+  const { id } = await params;
+  const garment = (await getGarments(user.id)).find((g) => g.id === id);
+  if (!garment) notFound();
+  const times = (await getWears(user.id, "2000-01-01")).filter((w) => w.garmentIds.includes(id)).length;
+  return (
+    <div className="edit">
+      <div className="portrait"><GarmentArt {...garment} /></div>
+      <div>
+        <h1>{garment.name}</h1>
+        <p>{times ? `Chosen ${times} ${times === 1 ? "time" : "times"}.` : "Not chosen yet."}</p>
+        <GarmentFields garment={garment} />
+        <p><ActionButton className="button quiet" action={removeGarment.bind(null, id)} confirm={`Remove ${garment.name} from your wardrobe?`}>Remove from wardrobe</ActionButton></p>
+      </div>
+    </div>
+  );
+}
