@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from "next";
 import { Schibsted_Grotesk } from "next/font/google";
 import Link from "next/link";
 import type { ReactNode } from "react";
+import { Analytics } from "@vercel/analytics/next";
 import { currentUser } from "@/lib/auth";
 import "./globals.css";
 
@@ -28,6 +29,7 @@ export default async function Layout({ children }: { children: ReactNode }) {
           )}
         </header>
         <main>{children}</main>
+        <Analytics />
       </body>
     </html>
   );
