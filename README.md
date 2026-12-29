@@ -55,6 +55,8 @@ With `COMPOSIO_API_KEY` set, Google sign-in asks only for a name and email addre
 
 By default Composio asks for full access to the mailbox and calendar, though DressUp only reads. To ask for less, create a Gmail auth config with the scope `gmail.readonly` and a Calendar one with `calendar.readonly`, and set their IDs as `COMPOSIO_GMAIL_AUTH_CONFIG_ID` and `COMPOSIO_CALENDAR_AUTH_CONFIG_ID`. Check with Composio support first that its Google app is approved for those scopes, or Google may block the connection.
 
+Composio's plans limit calls per month, and every email read is a request to Composio. A first import can take a few hundred, so watch usage in its dashboard.
+
 Google's page shows Composio's name. A connected account must have the same address as the one signed in (`lib/connections.ts`), because an approval link works for anyone who opens it.
 
 ## Earn from the Shop page

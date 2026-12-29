@@ -116,7 +116,25 @@ async function readReceipt(get: Get, id: string) {
   };
 }
 
+/** Kept in memory for a few minutes, never stored: the home page asks on every visit, and Composio counts each request. */
+const recent = new Map<string, { at: number; events: CalendarEvent[] }>();
+const KEEP_MS = 10 * 60_000;
+
 export async function eventsOn(day: string, timezone: string): Promise<CalendarEvent[]> {
+  const user = await currentUser();
+  const account = user && composioConfigured() ? await connectedAccount(user.id, "googlecalendar") : null;
+  // The account is part of the key, so nothing is remembered past a disconnection.
+  const key = [user?.id, account, day, timezone].join("|");
+  const now = Date.now();
+  for (const [k, v] of recent) if (now - v.at > KEEP_MS) recent.delete(k);
+  const kept = recent.get(key);
+  if (kept) return kept.events;
+  const events = await readEvents(day, timezone);
+  recent.set(key, { at: now, events });
+  return events;
+}
+
+async function readEvents(day: string, timezone: string): Promise<CalendarEvent[]> {
   // Ask for a day either side in UTC, then keep what falls on this day in the user's own time zone.
   const at = Date.parse(`${day}T00:00:00Z`);
   const get = await reader("googlecalendar");

@@ -20,7 +20,10 @@ export class ComposioError extends Error {
   }
 }
 
-async function call<T>(method: string, path: string, body?: object): Promise<T> {
+/** Composio says how long to wait when it is called too fast. Longer waits are left for the next check. */
+const MAX_WAIT_S = 15;
+
+async function call<T>(method: string, path: string, body?: object, retries = 2): Promise<T> {
   const res = await fetch(`${API}${path}`, {
     method,
     headers: { "x-api-key": process.env.COMPOSIO_API_KEY!, ...(body && { "content-type": "application/json" }) },
@@ -28,6 +31,14 @@ async function call<T>(method: string, path: string, body?: object): Promise<T> 
     signal: AbortSignal.timeout(25_000),
     cache: "no-store",
   });
+  if (res.status === 429 && retries > 0) {
+    const wait = Number(res.headers.get("retry-after") ?? 2);
+    if (wait <= MAX_WAIT_S) {
+      // Spread out, since a page of emails is read side by side.
+      await new Promise((r) => setTimeout(r, wait * 1000 + Math.random() * 500));
+      return call(method, path, body, retries - 1);
+    }
+  }
   if (!res.ok) throw new ComposioError(res.status, `${method} ${path.split("/")[1]}`);
   return (await res.json().catch(() => null)) as T;
 }

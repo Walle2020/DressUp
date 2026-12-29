@@ -2,14 +2,13 @@ import { disconnectGoogle, setMailAuto } from "../actions";
 import { ActionButton, GoogleButton, SettingsForm, SignOut } from "@/components/client";
 import { ProfileFields } from "@/components/profile-fields";
 import { requireUser } from "@/lib/auth";
-import { AccessNote, ConnectionResult } from "@/components/connection";
+import { AccessNote } from "@/components/connection";
 import { composioConfigured } from "@/lib/composio";
 import { getProfile } from "@/lib/data";
 import { googleConfigured } from "@/lib/env";
 import { googleConnected } from "@/lib/google";
 
-export default async function You({ searchParams }: { searchParams: Promise<{ google?: string | string[] }> }) {
-  const { google } = await searchParams;
+export default async function You() {
   const user = await requireUser();
   const profile = await getProfile(user.id);
   const composio = composioConfigured();
@@ -19,7 +18,6 @@ export default async function You({ searchParams }: { searchParams: Promise<{ go
   return (
     <div className="narrow page">
       <h1>About you</h1>
-      <ConnectionResult outcome={google} />
       <SettingsForm>
         <ProfileFields profile={profile} />
         <div><button className="button">Save</button></div>

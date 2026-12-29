@@ -135,6 +135,10 @@ describe("reading through Composio", () => {
     await connect("googlecalendar");
     google = () => ({ status: 200, data: { items: [{ summary: "Interview", start: { dateTime: "2026-12-29T15:00:00Z" } }] } });
     expect(await eventsOn("2026-12-29", "UTC")).toEqual([{ title: "Interview", allDay: false, start: "15:00" }]);
+    // Looking again soon does not ask again.
+    const asked = sent.length;
+    await eventsOn("2026-12-29", "UTC");
+    expect(sent.length).toBe(asked);
   });
 
   it("asks to reconnect only when access is really gone", async () => {
@@ -148,6 +152,18 @@ describe("reading through Composio", () => {
     await expect(listReceipts("x")).rejects.not.toThrow(GoogleAccessError);
     accounts[id].status = "EXPIRED";
     await expect(listReceipts("x")).rejects.toThrow(GoogleAccessError);
+  });
+});
+
+describe("being asked to slow down", () => {
+  it("waits as long as Composio says, then carries on", async () => {
+    const normal = globalThis.fetch;
+    let refusals = 1;
+    vi.stubGlobal("fetch", async (input: string, init: RequestInit) =>
+      refusals-- > 0 ? new Response("{}", { status: 429, headers: { "retry-after": "0" } }) : normal(input, init));
+    expect(await start()).toMatch(/^ca_/);
+    vi.stubGlobal("fetch", async () => new Response("{}", { status: 429, headers: { "retry-after": "60" } }));
+    await expect(start()).rejects.toThrow("429");
   });
 });
 

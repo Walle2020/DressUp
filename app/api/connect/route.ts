@@ -16,5 +16,5 @@ export async function GET(request: Request) {
   } catch (error) {
     console.error("Connection not finished", error);
   }
-  redirect(`${app === "gmail" ? "/wardrobe/add" : "/you"}?google=${outcome}`);
+  redirect(`/wardrobe/add?google=${outcome}`);
 }

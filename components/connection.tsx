@@ -1,3 +1,6 @@
+import Link from "next/link";
+import { GoogleButton } from "@/components/client";
+
 /** What Google and Composio will ask for, said before anyone is sent there. */
 export function AccessNote({ app }: { app: "Gmail" | "Calendar" }) {
   return (
@@ -9,10 +12,33 @@ export function AccessNote({ app }: { app: "Gmail" | "Calendar" }) {
   );
 }
 
-/** How a connection turned out, after coming back from Google. */
+/** Says what went wrong, after coming back from Google. */
 export function ConnectionResult({ outcome }: { outcome: unknown }) {
-  if (outcome === "connected") return <div className="banner"><p role="status">Connected.</p></div>;
   if (outcome === "other") return <div className="banner"><p className="error" role="alert">That is a different Google account, so it was not connected. Choose the one you signed in with.</p></div>;
   if (outcome === "failed") return <div className="banner"><p className="error" role="alert">The connection was not finished. Try again.</p></div>;
   return null;
+}
+
+/** Leads a new person through both connections, one after the other. */
+export function ConnectSteps({ gmail, calendar, returned }: { gmail: boolean; calendar: boolean; returned: boolean }) {
+  if (gmail && calendar) {
+    return returned && (
+      <div className="banner">
+        <p role="status">Gmail and Calendar are connected.</p>
+        <Link className="link" href="/">See today&apos;s outfits</Link>
+      </div>
+    );
+  }
+  return (
+    <section className="banner">
+      <div className="stack">
+        <h2>{gmail ? "Gmail is connected. Now your calendar" : "Start by connecting Gmail"}</h2>
+        <p>Step {gmail ? "2" : "1"} of 2. {gmail ? "Outfits will suit your meetings and events." : "DressUp finds the clothes you bought in your order emails."}</p>
+        <div>{gmail
+          ? <GoogleButton mode="connect" composio app="googlecalendar">Connect Calendar</GoogleButton>
+          : <GoogleButton mode="connect" composio>Connect Gmail</GoogleButton>}</div>
+        <AccessNote app={gmail ? "Calendar" : "Gmail"} />
+      </div>
+    </section>
+  );
 }
