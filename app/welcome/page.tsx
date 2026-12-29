@@ -2,6 +2,7 @@ import { redirect } from "next/navigation";
 import { SignIn } from "@/components/client";
 import { GarmentArt } from "@/components/garment-art";
 import { currentUser } from "@/lib/auth";
+import { composioConfigured } from "@/lib/composio";
 import { googleConfigured, missingSetup } from "@/lib/env";
 import { SAMPLE } from "@/lib/sample";
 
@@ -21,7 +22,7 @@ export default async function Welcome() {
               <h2>One step left to set up this site</h2>
               <p>In the Vercel project settings, add {missing.map((m, i) => <span key={m}>{i > 0 && " and "}<code>{m}</code></span>)}, then redeploy. The README explains where each one comes from.</p>
             </div>
-          ) : <SignIn google={googleConfigured} />}
+          ) : <SignIn google={googleConfigured} composio={composioConfigured()} />}
         </div>
         <ul className="parade" aria-hidden="true">
           {PARADE.map((n) => SAMPLE.find((s) => s.name === n)!).map((s) => <li key={s.name}><GarmentArt {...s} /></li>)}

@@ -1,0 +1,79 @@
+import "server-only";
+
+// Composio holds each person's Google permission and adds it to requests sent through its proxy.
+// This app never sees the Google token. https://docs.composio.dev/docs/authentication/managed-auth-for-custom-tools
+const API = "https://backend.composio.dev/api/v3.1";
+
+/** Composio's names for the Google services DressUp reads. */
+export type GoogleApp = "gmail" | "googlecalendar";
+export const isGoogleApp = (v: unknown): v is GoogleApp => v === "gmail" || v === "googlecalendar";
+
+export const composioConfigured = () => Boolean(process.env.COMPOSIO_API_KEY);
+
+/** Optional: a config that asks for narrower permissions than Composio's defaults. */
+const authConfig = (app: GoogleApp) =>
+  app === "gmail" ? process.env.COMPOSIO_GMAIL_AUTH_CONFIG_ID : process.env.COMPOSIO_CALENDAR_AUTH_CONFIG_ID;
+
+export class ComposioError extends Error {
+  constructor(readonly status: number, what: string) {
+    super(`Composio returned ${status} for ${what}`);
+  }
+}
+
+async function call<T>(method: string, path: string, body?: object): Promise<T> {
+  const res = await fetch(`${API}${path}`, {
+    method,
+    headers: { "x-api-key": process.env.COMPOSIO_API_KEY!, ...(body && { "content-type": "application/json" }) },
+    body: body && JSON.stringify(body),
+    signal: AbortSignal.timeout(25_000),
+    cache: "no-store",
+  });
+  if (!res.ok) throw new ComposioError(res.status, `${method} ${path.split("/")[1]}`);
+  return (await res.json().catch(() => null)) as T;
+}
+
+/** Starts a connection. The person approves it at `url`, then comes back to `callback`. */
+export async function startLink(userId: string, app: GoogleApp, callback: string) {
+  const config = authConfig(app);
+  const session = await call<{ session_id: string }>("POST", "/tool_router/session", {
+    user_id: userId,
+    toolkits: { enable: [app] },
+    ...(config && { auth_configs: { [app]: config } }),
+  });
+  const link = await call<{ redirect_url: string; connected_account_id: string }>(
+    "POST", `/tool_router/session/${encodeURIComponent(session.session_id)}/link`, { toolkit: app, callback_url: callback },
+  );
+  return { url: link.redirect_url, accountId: link.connected_account_id };
+}
+
+export async function accountActive(accountId: string): Promise<boolean> {
+  try {
+    return (await call<{ status: string }>("GET", `/connected_accounts/${encodeURIComponent(accountId)}`)).status === "ACTIVE";
+  } catch (error) {
+    if (error instanceof ComposioError && error.status === 404) return false;
+    throw error;
+  }
+}
+
+/** Sends a read to Google as the account's owner. `status` is Google's own answer. */
+export function proxyGet(userId: string, accountId: string, url: string, params: [string, string][] = []) {
+  return call<{ status: number; data: unknown }>("POST", "/tools/execute/proxy", {
+    user_id: userId,
+    connected_account_id: accountId,
+    endpoint: url,
+    method: "GET",
+    parameters: params.map(([name, value]) => ({ name, value, type: "query" })),
+  });
+}
+
+/**
+ * Removes the account from Composio, which ends DressUp's access. The permission is not revoked at Google:
+ * that can cover the person's other Composio connections too, such as Calendar when only Gmail is disconnected.
+ */
+export async function dropAccount(accountId: string) {
+  try {
+    await call("DELETE", `/connected_accounts/${encodeURIComponent(accountId)}`);
+  } catch (error) {
+    if (!(error instanceof ComposioError && error.status === 404)) throw error;
+  }
+}

@@ -8,6 +8,7 @@ import { trustedImage } from "./email";
 import { extractFromReceipt, type ExtractedItem, type ExtractedReceiptItem } from "./extract";
 import { GoogleAccessError, listReceipts } from "./google";
 import { mailSince, type ImportResult } from "./mail";
+import { OVER, useQuota } from "./quota";
 import { reconcile } from "./receipts";
 
 const { garment, importedEmail } = schema;
@@ -63,6 +64,7 @@ export async function readMail(userId: string, through: Date | null, pageToken?:
           .where(and(eq(importedEmail.userId, userId), inArray(importedEmail.messageId, page.ids)))
       : [];
     const fresh = page.ids.filter((id) => !done.some((d) => d.id === id));
+    if (!(await useQuota(userId, "mail", fresh.length))) return { error: OVER.mail };
     const read = await Promise.allSettled(
       fresh.map(async (id) => {
         const mail = await page.read(id);

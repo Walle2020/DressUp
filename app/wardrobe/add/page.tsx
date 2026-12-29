@@ -4,20 +4,25 @@ import { CheckMail } from "@/components/mail";
 import { PhotoImport } from "@/components/photos";
 import { GarmentFields } from "@/components/garment-fields";
 import { requireUser } from "@/lib/auth";
+import { AccessNote, ConnectionResult } from "@/components/connection";
+import { composioConfigured } from "@/lib/composio";
 import { getProfile } from "@/lib/data";
 import { canUseAi, googleConfigured } from "@/lib/env";
 import { googleConnected } from "@/lib/google";
 
-export default async function Add() {
+export default async function Add({ searchParams }: { searchParams: Promise<{ google?: string | string[] }> }) {
+  const { google } = await searchParams;
+  const composio = composioConfigured();
   const user = await requireUser();
   const ai = canUseAi(user);
-  const connected = googleConfigured && !user.isAnonymous && (await googleConnected());
+  const connected = googleConfigured && !user.isAnonymous && (await googleConnected("gmail"));
   const { mailAuto, mailCheckedAt, timezone } = await getProfile(user.id);
   const checked = mailCheckedAt && new Intl.DateTimeFormat("en", { timeZone: timezone, dateStyle: "medium", timeStyle: "short" }).format(mailCheckedAt);
   return (
     <div className="wide page">
       <h1>Add your clothes</h1>
       <p className="soft">Start with any of these. Each one fills in what the others miss.</p>
+      <ConnectionResult outcome={google} />
       {!ai && <div className="banner"><p>Reading photos and receipts needs a Google sign-in. Ticking basics and adding by hand both work.</p></div>}
       <div className="ways section">
         <section className="way first">
@@ -29,11 +34,18 @@ export default async function Add() {
         </section>
         <section className="way">
           <h2>Order emails</h2>
-          <p>Once Gmail is connected, DressUp reads three years of order and return emails by itself, then looks for new ones when you visit. An AI service reads them. DressUp can&apos;t send, change or delete mail, and keeps the clothing details, not the emails.</p>
+          <p>Once Gmail is connected, DressUp reads three years of order and return emails by itself, then looks for new ones when you visit. An AI service reads them. DressUp never sends, changes or deletes mail, and keeps the clothing details, not the emails.</p>
           {!googleConfigured ? <p className="soft">Google is not set up on this site yet.</p>
-            : user.isAnonymous ? <GoogleButton mode="sign-in">Sign in with Google</GoogleButton>
-            : !connected ? <GoogleButton mode="connect">Connect Gmail and Calendar</GoogleButton>
+            : user.isAnonymous ? <GoogleButton mode="sign-in" composio={composio}>Sign in with Google</GoogleButton>
+            : !connected ? <><GoogleButton mode="connect" composio={composio}>{composio ? "Connect Gmail" : "Connect Gmail and Calendar"}</GoogleButton>{composio && <AccessNote app="Gmail" />}</>
             : <><p>Connected.{!mailAuto && " Automatic checks are off. You can turn them on under You."}{checked && ` Last checked ${checked}.`}</p><div><CheckMail disabled={!ai} /></div></>}
+          {composio && connected && !(await googleConnected("googlecalendar")) && (
+            <>
+              <p>Next, connect your calendar, so outfits suit your meetings and events.</p>
+              <GoogleButton mode="connect" composio app="googlecalendar">Connect Calendar</GoogleButton>
+              <AccessNote app="Calendar" />
+            </>
+          )}
         </section>
         <section className="way">
           <h2>Everyday basics</h2>

@@ -7,6 +7,7 @@ import { MailCheck } from "@/components/mail";
 import { PhotoStrip } from "@/components/photos";
 import { Nav } from "@/components/nav";
 import { currentUser } from "@/lib/auth";
+import { composioConfigured } from "@/lib/composio";
 import { getProfile } from "@/lib/data";
 import { canUseAi, googleConfigured } from "@/lib/env";
 import { googleConnected } from "@/lib/google";
@@ -22,7 +23,7 @@ export const dynamic = "force-dynamic";
 /** Cheapest questions first: this runs on every page. */
 async function mailDue(user: Awaited<ReturnType<typeof currentUser>>) {
   if (!user || user.isAnonymous || !googleConfigured || !canUseAi(user)) return false;
-  return isDue(await getProfile(user.id)) && (await googleConnected());
+  return isDue(await getProfile(user.id)) && (await googleConnected("gmail"));
 }
 
 export default async function Layout({ children }: { children: ReactNode }) {
@@ -38,7 +39,7 @@ export default async function Layout({ children }: { children: ReactNode }) {
             {user && <Nav />}
           </div>
         </header>
-        {user && !user.isAnonymous && <MailCheck due={due} />}
+        {user && !user.isAnonymous && <MailCheck due={due} composio={composioConfigured()} />}
         {user && <PhotoStrip />}
         <main>{children}</main>
       </body>

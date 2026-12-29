@@ -1,4 +1,6 @@
 import { boolean, date, index, integer, jsonb, pgTable, primaryKey, real, text, timestamp, uniqueIndex } from "drizzle-orm/pg-core";
+import type { GoogleApp } from "../composio";
+import type { Quota } from "../quota";
 import type { AgeRange, SpendKey, StyleKey } from "../person";
 import type { Reason } from "../stylist/learn";
 import type { OccasionKey } from "../stylist/occasion";
@@ -58,6 +60,26 @@ export const verification = pgTable("verification", {
 }, (t) => [index("verification_identifier_idx").on(t.identifier)]);
 
 // DressUp tables.
+
+/** Gmail and Calendar accounts held by Composio. Google tokens are never stored here. */
+export const connection = pgTable("connection", {
+  userId: userId(),
+  app: text().$type<GoogleApp>().notNull(),
+  /** In use. Set only once the account is known to be this person's. */
+  accountId: text("account_id"),
+  /** Started, but not yet approved and checked. */
+  pendingId: text("pending_id"),
+  createdAt,
+}, (t) => [primaryKey({ columns: [t.userId, t.app] })]);
+
+/** How much each person has had the AI read, by calendar month. */
+export const aiUse = pgTable("ai_use", {
+  userId: userId(),
+  month: text().notNull(),
+  kind: text().$type<Quota>().notNull(),
+  used: integer().notNull(),
+}, (t) => [primaryKey({ columns: [t.userId, t.month, t.kind] })]);
+
 export const profile = pgTable("profile", {
   userId: userId().primaryKey(),
   city: text(),

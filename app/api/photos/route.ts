@@ -5,6 +5,7 @@ import { getGarments } from "@/lib/data";
 import { getDb, schema } from "@/lib/db";
 import { canUseAi } from "@/lib/env";
 import { extractFromPhotos } from "@/lib/extract";
+import { OVER, useQuota } from "@/lib/quota";
 import { alreadyHave, BATCH, type PhotoResult, type Picture } from "@/lib/photos";
 
 const { garment } = schema;
@@ -21,6 +22,7 @@ export async function POST(request: Request) {
   const photos = await Promise.all(files.map(async (f) => new Uint8Array(await f.arrayBuffer())));
   const jpeg = (p: Uint8Array) => p[0] === 0xff && p[1] === 0xd8 && p.length < 1_500_000;
   if (!photos.length || photos.length > BATCH || !photos.every(jpeg)) return reply({ error: "Those photos could not be read." }, 400);
+  if (!(await useQuota(user.id, "photo", photos.length))) return reply({ error: OVER.photo }, 429);
 
   try {
     // Sample clothes are nobody's, so a real photo must not be matched to one.

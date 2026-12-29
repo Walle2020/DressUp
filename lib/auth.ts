@@ -9,6 +9,7 @@ import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { cache } from "react";
 import { getDb, schema } from "./db";
+import { composioConfigured } from "./composio";
 import { googleConfigured, missingSetup } from "./env";
 
 async function create() {
@@ -22,8 +23,10 @@ async function create() {
           google: {
             clientId: process.env.GOOGLE_CLIENT_ID!,
             clientSecret: process.env.GOOGLE_CLIENT_SECRET!,
-            accessType: "offline",
-            prompt: "select_account consent",
+            // With Composio, Google sign-in only says who someone is.
+            ...(composioConfigured()
+              ? { prompt: "select_account" as const }
+              : { accessType: "offline" as const, prompt: "select_account consent" as const }),
           },
         }
       : {},

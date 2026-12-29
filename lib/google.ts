@@ -1,6 +1,8 @@
 import "server-only";
 import { headers } from "next/headers";
-import { getAuth } from "./auth";
+import { currentUser, getAuth } from "./auth";
+import { accountActive, ComposioError, composioConfigured, proxyGet, type GoogleApp } from "./composio";
+import { connectedAccount } from "./connections";
 import { receiptText, type MailPart } from "./email";
 import type { CalendarEvent } from "./stylist/occasion";
 import { GOOGLE_SCOPES } from "./google-scopes";
@@ -27,21 +29,58 @@ async function token(): Promise<string> {
   throw new GoogleAccessError("Google is not connected");
 }
 
-export async function googleConnected(): Promise<boolean> {
+/** Whether DressUp can read this service for the signed-in person. */
+export async function googleConnected(app: GoogleApp): Promise<boolean> {
+  if (composioConfigured()) {
+    const user = await currentUser();
+    return Boolean(user && (await connectedAccount(user.id, app)));
+  }
   // Google lets people untick individual permissions, so check what was actually granted.
   const scopes = (await googleAccount())?.scopes ?? [];
   return GOOGLE_SCOPES.every((s) => scopes.includes(s));
 }
 
-async function get<T>(accessToken: string, url: string, params: [string, string][]): Promise<T> {
-  const res = await fetch(`${url}?${new URLSearchParams(params)}`, {
-    headers: { authorization: `Bearer ${accessToken}` },
-    signal: AbortSignal.timeout(15_000),
-    cache: "no-store",
-  });
-  if (res.status === 401 || res.status === 403) throw new GoogleAccessError(`Google refused access (${res.status})`);
-  if (!res.ok) throw new Error(`Google returned ${res.status}`);
-  return res.json() as Promise<T>;
+type Get = <T>(url: string, params: [string, string][]) => Promise<T>;
+
+/** Google also answers 403 when it is asked too often, which reconnecting would not fix. */
+function check(status: number, body: unknown) {
+  if (status === 401 || (status === 403 && !/rateLimitExceeded|quotaExceeded/i.test(JSON.stringify(body) ?? ""))) {
+    throw new GoogleAccessError(`Google refused access (${status})`);
+  }
+  if (status < 200 || status >= 300) throw new Error(`Google returned ${status}`);
+}
+
+/** Reads through Composio when it is set up, otherwise straight from Google. */
+async function reader(app: GoogleApp): Promise<Get> {
+  if (composioConfigured()) {
+    const user = await currentUser();
+    const accountId = user && (await connectedAccount(user.id, app));
+    if (!accountId) throw new GoogleAccessError("Google is not connected");
+    return async <T>(url: string, params: [string, string][]) => {
+      try {
+        const { status, data } = await proxyGet(user.id, accountId, url, params);
+        check(status, data);
+        return data as T;
+      } catch (error) {
+        // Composio refuses requests for an account that has lapsed or been withdrawn.
+        if (error instanceof ComposioError && error.status < 500 && ![401, 429].includes(error.status) && !(await accountActive(accountId))) {
+          throw new GoogleAccessError("The connection is no longer active");
+        }
+        throw error;
+      }
+    };
+  }
+  const accessToken = await token();
+  return async <T>(url: string, params: [string, string][]) => {
+    const res = await fetch(`${url}?${new URLSearchParams(params)}`, {
+      headers: { authorization: `Bearer ${accessToken}` },
+      signal: AbortSignal.timeout(15_000),
+      cache: "no-store",
+    });
+    const body: unknown = await res.json().catch(() => null);
+    check(res.status, body);
+    return body as T;
+  };
 }
 
 // Shops word subjects freely ("Your Acme order is confirmed"), so match words rather than phrases.
@@ -56,18 +95,18 @@ const receiptQuery = (since: string) => `${since} -category:promotions -from:me 
 const GMAIL = "https://gmail.googleapis.com/gmail/v1/users/me/messages";
 
 export async function listReceipts(since: string, pageToken?: string) {
-  const accessToken = await token();
+  const get = await reader("gmail");
   const params: [string, string][] = [["q", receiptQuery(since)], ["maxResults", "8"]];
   if (pageToken) params.push(["pageToken", pageToken]);
-  const page = await get<{ messages?: { id: string }[]; nextPageToken?: string }>(accessToken, GMAIL, params);
-  return { ids: (page.messages ?? []).map((m) => m.id), nextPageToken: page.nextPageToken, read: (id: string) => readReceipt(accessToken, id) };
+  const page = await get<{ messages?: { id: string }[]; nextPageToken?: string }>(GMAIL, params);
+  return { ids: (page.messages ?? []).map((m) => m.id), nextPageToken: page.nextPageToken, read: (id: string) => readReceipt(get, id) };
 }
 
-async function readReceipt(accessToken: string, id: string) {
+async function readReceipt(get: Get, id: string) {
   const message = await get<{
     internalDate: string;
     payload: MailPart & { headers: { name: string; value: string }[] };
-  }>(accessToken, `${GMAIL}/${encodeURIComponent(id)}`, [["format", "full"]]);
+  }>(`${GMAIL}/${encodeURIComponent(id)}`, [["format", "full"]]);
   const header = (name: string) => message.payload.headers.find((h) => h.name.toLowerCase() === name)?.value ?? "";
   return {
     from: header("from"),
@@ -80,6 +119,7 @@ async function readReceipt(accessToken: string, id: string) {
 export async function eventsOn(day: string, timezone: string): Promise<CalendarEvent[]> {
   // Ask for a day either side in UTC, then keep what falls on this day in the user's own time zone.
   const at = Date.parse(`${day}T00:00:00Z`);
+  const get = await reader("googlecalendar");
   const result = await get<{
     items?: {
       summary?: string;
@@ -88,7 +128,7 @@ export async function eventsOn(day: string, timezone: string): Promise<CalendarE
       end?: { date?: string };
       attendees?: { self?: boolean; responseStatus?: string }[];
     }[];
-  }>(await token(), "https://www.googleapis.com/calendar/v3/calendars/primary/events", [
+  }>("https://www.googleapis.com/calendar/v3/calendars/primary/events", [
     ["timeMin", new Date(at - 14 * 3600_000).toISOString()],
     ["timeMax", new Date(at + 38 * 3600_000).toISOString()],
     ["singleEvents", "true"],

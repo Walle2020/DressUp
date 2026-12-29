@@ -17,7 +17,7 @@ import { getForecast } from "@/lib/stylist/weather";
 import { FORMALITY_LABELS } from "@/lib/wardrobe";
 
 async function calendar(day: string, timezone: string): Promise<{ events: CalendarEvent[]; note?: string }> {
-  if (!googleConfigured || !(await googleConnected())) return { events: [] };
+  if (!googleConfigured || !(await googleConnected("googlecalendar"))) return { events: [] };
   try {
     return { events: await eventsOn(day, timezone) };
   } catch (error) {

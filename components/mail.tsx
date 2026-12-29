@@ -20,7 +20,7 @@ const ask = async (body: object): Promise<ImportResult> => {
 const items = (n: number) => `${n} ${n === 1 ? "item" : "items"}`;
 
 /** Lives in the layout, so a check keeps going while someone moves around the site. */
-export function MailCheck({ due }: { due: boolean }) {
+export function MailCheck({ due, composio }: { due: boolean; composio: boolean }) {
   const router = useRouter();
   const path = usePathname();
   const [progress, setProgress] = useState<Totals>();
@@ -97,7 +97,7 @@ export function MailCheck({ due }: { due: boolean }) {
         {error && ` ${error}`}
       </p>
       <span className="row">
-        {reconnect && <GoogleButton mode="connect">Connect Google</GoogleButton>}
+        {reconnect && <GoogleButton mode="connect" composio={composio}>Connect Google</GoogleButton>}
         {news && <Link className="link" href="/wardrobe/review">Review</Link>}
         <button type="button" className="link" onClick={() => setResult(undefined)}>Close</button>
       </span>

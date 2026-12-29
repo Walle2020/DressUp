@@ -3,6 +3,7 @@
 import { randomUUID } from "node:crypto";
 import { and, eq, inArray, notInArray } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
+import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { requireUser } from "@/lib/auth";
 import { getGarments, getImportHistory, getProfile } from "@/lib/data";
@@ -14,6 +15,9 @@ import { canUseAi } from "@/lib/env";
 import { extractFromReceipt } from "@/lib/extract";
 import { saveImport } from "@/lib/importer";
 import type { ImportResult } from "@/lib/mail";
+import { composioConfigured, isGoogleApp } from "@/lib/composio";
+import { beginConnection, disconnect } from "@/lib/connections";
+import { OVER, useQuota } from "@/lib/quota";
 import { isAgeRange, isSpend, isStyle } from "@/lib/person";
 import { SAMPLE } from "@/lib/sample";
 import { STAPLES } from "@/lib/stylist/gaps";
@@ -201,11 +205,36 @@ export async function setMailAuto(on: boolean) {
   refresh();
 }
 
+/** Returns the address where Google asks for permission. */
+export async function connectGoogle(app: string): Promise<{ url: string } | { error: string }> {
+  const user = await requireUser();
+  if (user.isAnonymous) return { error: "Sign in with Google first." };
+  if (!composioConfigured() || !isGoogleApp(app)) return { error: "This connection is not set up." };
+  // Come back to the address in use, since that is where the person is signed in.
+  const h = await headers();
+  const host = h.get("x-forwarded-host") ?? h.get("host");
+  const origin = `${h.get("x-forwarded-proto") ?? "http"}://${host}`;
+  try {
+    return { url: await beginConnection(user.id, app, `${origin}/api/connect?app=${app}`) };
+  } catch (error) {
+    console.error("Connection not started", error);
+    return { error: "The connection did not start. Try again in a minute." };
+  }
+}
+
+export async function disconnectGoogle(app: string) {
+  const user = await requireUser();
+  if (!composioConfigured() || !isGoogleApp(app)) return;
+  await disconnect(user.id, app);
+  refresh();
+}
+
 export async function importReceiptText(text: string): Promise<ImportResult> {
   const user = await requireUser();
   if (!canUseAi(user)) return { error: AI_OFF };
   const receipt = String(text).trim().slice(0, 16_000);
   if (receipt.length < 20) return { error: "Paste the whole receipt, including the item names." };
+  if (!(await useQuota(user.id, "mail", 1))) return { error: OVER.mail };
   try {
     const items = await extractFromReceipt(receipt);
     const saved = await saveImport(user.id, await getImportHistory(user.id), items, null, { source: "receipt", image: () => null });

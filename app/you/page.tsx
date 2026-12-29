@@ -1,31 +1,46 @@
-import { setMailAuto } from "../actions";
+import { disconnectGoogle, setMailAuto } from "../actions";
 import { ActionButton, GoogleButton, SettingsForm, SignOut } from "@/components/client";
 import { ProfileFields } from "@/components/profile-fields";
 import { requireUser } from "@/lib/auth";
+import { AccessNote, ConnectionResult } from "@/components/connection";
+import { composioConfigured } from "@/lib/composio";
 import { getProfile } from "@/lib/data";
 import { googleConfigured } from "@/lib/env";
 import { googleConnected } from "@/lib/google";
 
-export default async function You() {
+export default async function You({ searchParams }: { searchParams: Promise<{ google?: string | string[] }> }) {
+  const { google } = await searchParams;
   const user = await requireUser();
   const profile = await getProfile(user.id);
-  const connected = googleConfigured && !user.isAnonymous && (await googleConnected());
+  const composio = composioConfigured();
+  const signedIn = googleConfigured && !user.isAnonymous;
+  const connected = signedIn && (await googleConnected("gmail"));
+  const calendar = signedIn && (await googleConnected("googlecalendar"));
   return (
     <div className="narrow page">
       <h1>About you</h1>
+      <ConnectionResult outcome={google} />
       <SettingsForm>
         <ProfileFields profile={profile} />
         <div><button className="button">Save</button></div>
       </SettingsForm>
       <section className="section">
         <h2>Account</h2>
-        <p>{user.isAnonymous ? "You are using a guest account that lives in this browser. If you sign out, you can't get back to it." : `Signed in as ${user.email}. Gmail and Calendar are ${connected ? "connected" : "not connected"}.`}</p>
+        <p>{user.isAnonymous ? "You are using a guest account that lives in this browser. If you sign out, you can't get back to it." : `Signed in as ${user.email}.${composio ? "" : ` Gmail and Calendar are ${connected ? "connected" : "not connected"}.`}`}</p>
         <div className="row">
           {googleConfigured && (user.isAnonymous
-            ? <GoogleButton mode="sign-in">Sign in with Google</GoogleButton>
-            : <GoogleButton mode="connect">{connected ? "Reconnect Google" : "Connect Gmail and Calendar"}</GoogleButton>)}
+            ? <GoogleButton mode="sign-in" composio={composio}>Sign in with Google</GoogleButton>
+            : !composio && <GoogleButton mode="connect" composio={false}>{connected ? "Reconnect Google" : "Connect Gmail and Calendar"}</GoogleButton>)}
           <SignOut />
         </div>
+        {composio && signedIn && ([["gmail", "Gmail", connected], ["googlecalendar", "Calendar", calendar]] as const).map(([app, name, on]) => (
+          <div key={app} className="section">
+            <h3>{name}</h3>
+            {on
+              ? <div className="row"><GoogleButton mode="connect" composio app={app}>Reconnect {name}</GoogleButton><ActionButton className="link" action={disconnectGoogle.bind(null, app)} confirm={`Disconnect ${name}? Your wardrobe stays as it is.`}>Disconnect</ActionButton></div>
+              : <><GoogleButton mode="connect" composio app={app}>Connect {name}</GoogleButton><AccessNote app={name} /></>}
+          </div>
+        ))}
         {connected && (
           <p className="section">
             {profile.mailAuto ? "DressUp checks your Gmail for new order emails when you visit. " : "DressUp only checks your Gmail when you ask it to. "}

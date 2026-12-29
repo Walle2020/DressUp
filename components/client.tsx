@@ -5,10 +5,11 @@ import { useRouter } from "next/navigation";
 import { useFormStatus } from "react-dom";
 import { useActionState, useEffect, useRef, useState, useTransition, type ReactNode } from "react";
 import {
-  importReceiptText, loadSample, saveGarment, saveSettings, setTimezone,
+  connectGoogle, importReceiptText, loadSample, saveGarment, saveSettings, setTimezone,
   type FormState,
 } from "@/app/actions";
 import { authClient } from "@/lib/auth-client";
+import type { GoogleApp } from "@/lib/composio";
 import { GOOGLE_SCOPES } from "@/lib/google-scopes";
 import type { ImportResult } from "@/lib/mail";
 import { REASONS } from "@/lib/stylist/learn";
@@ -52,7 +53,7 @@ export function ShopLink({ href, kind, shop, promoted, children }: { href: strin
   return <a className="tile product" href={href} target="_blank" rel="sponsored noopener" onClick={count} onAuxClick={count}>{children}</a>;
 }
 
-export function SignIn({ google }: { google: boolean }) {
+export function SignIn({ google, composio }: { google: boolean; composio: boolean }) {
   const router = useRouter();
   const [error, setError] = useState<string>();
   const [pending, start] = useTransition();
@@ -65,7 +66,7 @@ export function SignIn({ google }: { google: boolean }) {
     router.replace("/");
   });
   const signIn = () => start(async () => {
-    const { error } = await authClient.signIn.social({ provider: "google", scopes: GOOGLE_SCOPES, callbackURL: "/" });
+    const { error } = await authClient.signIn.social({ provider: "google", ...(!composio && { scopes: GOOGLE_SCOPES }), callbackURL: "/" });
     if (error) setError("Google sign-in did not start. Try again.");
   });
   return (
@@ -76,23 +77,34 @@ export function SignIn({ google }: { google: boolean }) {
           Try a sample wardrobe
         </button>
       </div>
-      {google && <p className="small">Google will ask to let DressUp read your Gmail and Calendar. It finds clothes in your order emails, using an AI service, and checks for new ones when you visit. It can&apos;t send, change or delete anything.</p>}
+      {google && <p className="small">{composio
+        ? "Signing in shares only your name, email address and picture. You can connect Gmail and Calendar afterwards."
+        : "Google will ask to let DressUp read your Gmail and Calendar. It finds clothes in your order emails, using an AI service, and checks for new ones when you visit. It can't send, change or delete anything."}</p>}
       {error && <p className="error" role="alert">{error}</p>}
     </div>
   );
 }
 
-export function GoogleButton({ mode, children }: { mode: "sign-in" | "connect"; children: ReactNode }) {
+/** `composio` connects one service through Composio. Without it, Google sign-in covers both at once. */
+export function GoogleButton({ mode, composio, app = "gmail", children }: {
+  mode: "sign-in" | "connect"; composio: boolean; app?: GoogleApp; children: ReactNode;
+}) {
   const [error, setError] = useState<string>();
-  const go = async () => {
-    const { error } = mode === "sign-in"
-      ? await authClient.signIn.social({ provider: "google", scopes: GOOGLE_SCOPES, callbackURL: "/wardrobe/add" })
-      : await authClient.linkSocial({ provider: "google", scopes: GOOGLE_SCOPES, callbackURL: "/wardrobe/add" });
+  const [pending, start] = useTransition();
+  const go = () => start(async () => {
+    if (composio && mode === "connect") {
+      const result = await connectGoogle(app).catch(() => ({ error: "The connection did not start. Try again in a minute." }));
+      if ("error" in result) setError(result.error);
+      else window.location.href = result.url;
+      return;
+    }
+    const options = { provider: "google" as const, ...(!composio && { scopes: GOOGLE_SCOPES }), callbackURL: "/wardrobe/add" };
+    const { error } = mode === "sign-in" ? await authClient.signIn.social(options) : await authClient.linkSocial(options);
     if (error) setError("Google did not open. Try again.");
-  };
+  });
   return (
     <>
-      <button type="button" className="button" onClick={go}>{children}</button>
+      <button type="button" className="button" onClick={go} disabled={pending} aria-busy={pending}>{children}</button>
       {error && <p className="error" role="alert">{error}</p>}
     </>
   );
