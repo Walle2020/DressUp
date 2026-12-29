@@ -15,7 +15,7 @@ const reply = (body: ImportResult, status = 200) => Response.json(body, { status
 export async function POST(request: Request) {
   const user = await currentUser();
   if (!user) return reply({ error: "You are signed out. Sign in to check your email." }, 401);
-  if (!canUseAi(user)) return reply({ error: "Reading receipts is not switched on for this account." }, 403);
+  if (!canUseAi(user)) return reply({ error: "Sign in with Google to read receipts." }, 403);
   const { next, failed, stop } = (await request.json().catch(() => ({}))) as { next?: unknown; failed?: unknown; stop?: unknown };
 
   const note = async (values: { mailCheckedAt: Date; mailThrough?: Date }) =>

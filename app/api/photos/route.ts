@@ -14,7 +14,7 @@ const reply = (body: PhotoResult, status = 200) => Response.json(body, { status 
 export async function POST(request: Request) {
   const user = await currentUser();
   if (!user) return reply({ error: "You are signed out. Sign in and choose the photos again." }, 401);
-  if (!canUseAi(user)) return reply({ error: "Reading photos is not switched on for this account." }, 403);
+  if (!canUseAi(user)) return reply({ error: "Sign in with Google to read photos." }, 403);
 
   const form = await request.formData();
   const files = form.getAll("photo").filter((f) => f instanceof File);

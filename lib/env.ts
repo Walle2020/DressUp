@@ -10,13 +10,9 @@ export function missingSetup(): string[] {
 
 const aiConfigured = Boolean(process.env.ANTHROPIC_API_KEY || process.env.AI_GATEWAY_API_KEY || process.env.VERCEL);
 
-/**
- * AI calls cost the deployment's owner money. On a public deployment they are limited to
- * the addresses in AI_ALLOWED_EMAILS, and are off until that is set.
- */
-export function canUseAi(user: { email: string; emailVerified: boolean; isAnonymous?: boolean | null }): boolean {
+/** AI calls cost the deployment's owner money, so on a public deployment they need a Google sign-in, not a guest account. */
+export function canUseAi(user: { emailVerified: boolean; isAnonymous?: boolean | null }): boolean {
   if (!aiConfigured) return false;
   if (!process.env.VERCEL) return true;
-  const allowed = (process.env.AI_ALLOWED_EMAILS ?? "").toLowerCase().split(",").map((e) => e.trim()).filter(Boolean);
-  return !user.isAnonymous && user.emailVerified && allowed.includes(user.email.toLowerCase());
+  return !user.isAnonymous && user.emailVerified;
 }

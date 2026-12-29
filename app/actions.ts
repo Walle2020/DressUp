@@ -26,7 +26,7 @@ const { garment, profile, verdict, wear } = schema;
 type NewGarment = typeof garment.$inferInsert;
 
 const refresh = () => revalidatePath("/", "layout");
-const AI_OFF = "Reading receipts and photos is not switched on for this account. You can still add clothes by hand.";
+const AI_OFF = "Sign in with Google to read receipts and photos. You can still add clothes by hand.";
 export async function loadSample() {
   const user = await requireUser();
   const db = await getDb();

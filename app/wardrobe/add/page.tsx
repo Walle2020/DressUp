@@ -18,7 +18,7 @@ export default async function Add() {
     <div className="wide page">
       <h1>Add your clothes</h1>
       <p className="soft">Start with any of these. Each one fills in what the others miss.</p>
-      {!ai && <div className="banner"><p>Reading photos and receipts is not switched on for this account. Ticking basics and adding by hand both work.</p></div>}
+      {!ai && <div className="banner"><p>Reading photos and receipts needs a Google sign-in. Ticking basics and adding by hand both work.</p></div>}
       <div className="ways section">
         <section className="way first">
           <h2>Photos of you</h2>

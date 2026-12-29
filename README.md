@@ -22,8 +22,9 @@ Open http://localhost:3000 and choose **Try a sample wardrobe**. No accounts or 
    | `BETTER_AUTH_SECRET` | A long random string, from `openssl rand -base64 32` |
    | `BETTER_AUTH_URL` | Your production address, for the Production environment only |
    | `ANTHROPIC_API_KEY` | Your Claude API key |
-   | `AI_ALLOWED_EMAILS` | The Google addresses allowed to use AI, separated by commas |
    | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | From the next section |
+
+   Anyone who signs in with Google can use AI, which is billed to your key. Guests cannot. There is no limit per person, so set a monthly spend limit in the Claude Console.
 
    To earn from the Shop page, also add the `SHOPIFY_` values described under **Earn from the Shop page**.
 
