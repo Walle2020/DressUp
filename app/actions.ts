@@ -15,7 +15,7 @@ import { canUseAi } from "@/lib/env";
 import { extractFromReceipt } from "@/lib/extract";
 import { saveImport } from "@/lib/importer";
 import type { ImportResult } from "@/lib/mail";
-import { composioConfigured, isGoogleApp } from "@/lib/composio";
+import { ComposioKeyError, composioConfigured, isGoogleApp } from "@/lib/composio";
 import { beginConnection, deleteUser, disconnect } from "@/lib/connections";
 import { OVER, useQuota } from "@/lib/quota";
 import { isAgeRange, isSpend, isStyle } from "@/lib/person";
@@ -218,6 +218,7 @@ export async function connectGoogle(app: string): Promise<{ url: string } | { er
     return { url: await beginConnection(user.id, app, `${origin}/api/connect?app=${app}`) };
   } catch (error) {
     console.error("Connection not started", error);
+    if (error instanceof ComposioKeyError) return { error: "This site isn't set up to connect to Google yet. Its owner needs to replace the Composio key." };
     return { error: "The connection did not start. Try again in a minute." };
   }
 }

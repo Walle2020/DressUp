@@ -8,7 +8,9 @@ const API = "https://backend.composio.dev/api/v3.1";
 export type GoogleApp = "gmail" | "googlecalendar";
 export const isGoogleApp = (v: unknown): v is GoogleApp => v === "gmail" || v === "googlecalendar";
 
-export const composioConfigured = () => Boolean(process.env.COMPOSIO_API_KEY);
+/** Pasted keys often bring a space or quotation marks with them. */
+const apiKey = () => (process.env.COMPOSIO_API_KEY ?? "").trim().replace(/^(["'])(.*)\1$/, "$2");
+export const composioConfigured = () => Boolean(apiKey());
 
 /** Optional: a config that asks for narrower permissions than Composio's defaults. */
 const authConfig = (app: GoogleApp) =>
@@ -20,13 +22,23 @@ export class ComposioError extends Error {
   }
 }
 
+/** Composio refused the site's own key. Trying again will not help: its owner has to replace it. */
+export class ComposioKeyError extends ComposioError {
+  constructor() {
+    super(401, "COMPOSIO_API_KEY");
+    this.message = apiKey().startsWith("ak_")
+      ? "Composio refused COMPOSIO_API_KEY. Create a new project key, save it, and redeploy."
+      : "COMPOSIO_API_KEY is not a project key. Project keys start with ak_. Create one in the Composio dashboard, save it, and redeploy.";
+  }
+}
+
 /** Composio says how long to wait when it is called too fast. Longer waits are left for the next check. */
 const MAX_WAIT_S = 15;
 
 async function call<T>(method: string, path: string, body?: object, retries = 2): Promise<T> {
   const res = await fetch(`${API}${path}`, {
     method,
-    headers: { "x-api-key": process.env.COMPOSIO_API_KEY!, ...(body && { "content-type": "application/json" }) },
+    headers: { "x-api-key": apiKey(), ...(body && { "content-type": "application/json" }) },
     body: body && JSON.stringify(body),
     signal: AbortSignal.timeout(25_000),
     cache: "no-store",
@@ -39,6 +51,7 @@ async function call<T>(method: string, path: string, body?: object, retries = 2)
       return call(method, path, body, retries - 1);
     }
   }
+  if (res.status === 401) throw new ComposioKeyError();
   if (!res.ok) throw new ComposioError(res.status, `${method} ${path.split("/")[1]}`);
   return (await res.json().catch(() => null)) as T;
 }

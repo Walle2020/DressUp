@@ -49,7 +49,7 @@ While the consent screen is in Testing, only listed test users can connect, and 
 
 With `COMPOSIO_API_KEY` set, Google sign-in asks only for a name and email address, and people connect Gmail and Calendar through [Composio](https://docs.composio.dev/docs/authentication/managed-auth-for-custom-tools). Google's restricted-scope review then applies to Composio's app rather than yours.
 
-1. Create a project in the [Composio dashboard](https://dashboard.composio.dev) and copy its API key.
+1. Create a project in the [Composio dashboard](https://dashboard.composio.dev/settings) and create a project API key. It starts with `ak_`; other kinds, such as `ck_` and `uak_`, are refused. The full key is shown only once.
 2. Add it to Vercel as `COMPOSIO_API_KEY` and redeploy. Anyone who had connected Gmail directly needs to connect it again.
 3. In Google Cloud, remove the Gmail and Calendar scopes from the consent screen and publish the app, so that anyone can sign in.
 

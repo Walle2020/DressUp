@@ -11,6 +11,7 @@ vi.mock("./auth", () => ({ currentUser: async () => h.user, getAuth: vi.fn() }))
 vi.mock("next/headers", () => ({ headers: vi.fn() }));
 
 import { eq } from "drizzle-orm";
+import { ComposioKeyError } from "./composio";
 import { beginConnection, connectedAccount, deleteUser, disconnect, finishConnection } from "./connections";
 import { eventsOn, GoogleAccessError, listReceipts } from "./google";
 import { MONTHLY, useQuota } from "./quota";
@@ -199,5 +200,26 @@ describe("monthly limit", () => {
     expect(await useQuota("ana", "photo", 4, now)).toBe(true);
     expect(await useQuota("eve", "mail", 1, now)).toBe(true);
     expect(await useQuota("ana", "mail", 1, new Date("2027-01-01T00:00:00Z"))).toBe(true);
+  });
+});
+
+describe("the site's own key", () => {
+  it("says so when Composio refuses it, and names the right kind of key", async () => {
+    vi.stubGlobal("fetch", async () => new Response("{}", { status: 401 }));
+    await expect(start()).rejects.toThrow("Project keys start with ak_");
+    vi.stubEnv("COMPOSIO_API_KEY", "ak_old");
+    await expect(start()).rejects.toThrow("Create a new project key");
+    await expect(start()).rejects.toThrow(ComposioKeyError);
+  });
+  it("ignores spaces and quotation marks pasted with it", async () => {
+    const normal = globalThis.fetch;
+    let used = "";
+    vi.stubGlobal("fetch", async (input: string, init: RequestInit) => {
+      used = new Headers(init.headers).get("x-api-key")!;
+      return normal(input, init);
+    });
+    vi.stubEnv("COMPOSIO_API_KEY", ' "ak_pasted" ');
+    await start();
+    expect(used).toBe("ak_pasted");
   });
 });
