@@ -202,12 +202,14 @@ export function suggest(wardrobe: Piece[], ctx: DayContext, history: WearRecord[
 }
 
 /** Plain-language reasons, each one derived from the numbers that drove the score. */
-export function explain(outfit: Outfit, ctx: DayContext, history: WearRecord[]): string[] {
+/** `forecast` is whether the weather is known rather than assumed. */
+export function explain(outfit: Outfit, ctx: DayContext, history: WearRecord[], forecast = true): string[] {
   const { pieces } = outfit;
   const reasons: string[] = [];
   const torso = pieces.filter((p) => TORSO.includes(slotOf(p))).reduce((sum, p) => sum + p.warmth, 0);
   const gap = torso - targetWarmth(ctx.tempC);
-  if (gap < -1.5) reasons.push("Lighter than the weather calls for. It is the closest your wardrobe gets.");
+  if (!forecast) { /* Nothing honest to say about warmth. */ }
+  else if (gap < -1.5) reasons.push("Lighter than the weather calls for. It is the closest your wardrobe gets.");
   else if (gap > 1.5) reasons.push("On the warm side. Take a layer off indoors.");
   else reasons.push("Warm enough for the day without overheating.");
 

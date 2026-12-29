@@ -41,6 +41,8 @@ export function MailCheck({ due, composio }: { due: boolean; composio: boolean }
           if ("error" in page) { error = page; break; }
           for (const k of ["checked", "found", "returned", "failed"] as const) t[k] += page[k];
           setProgress({ ...t });
+          // The page for building a wardrobe shows pieces as they turn up.
+          if (page.found && window.location.pathname === "/wardrobe/add") router.refresh();
           next = page.next;
           if (!next || stop.current) break;
         }
@@ -73,6 +75,9 @@ export function MailCheck({ due, composio }: { due: boolean; composio: boolean }
     return () => { window.removeEventListener(CHECK_NOW, now); document.removeEventListener("visibilitychange", back); };
   }, [run, router]);
 
+  // Looking them over is what the message asks for, so it has done its job.
+  if (result && !result.error && path === "/wardrobe/review") setResult(undefined);
+
   if (progress) {
     return (
       <div className="mail"><div className="wide">
@@ -86,7 +91,7 @@ export function MailCheck({ due, composio }: { due: boolean; composio: boolean }
   const news = found + returned > 0;
   // A check nobody asked for stays quiet unless there is something to say.
   if (!news && !reconnect && !stopped && !asked) return null;
-  if (news && !error && path.startsWith("/wardrobe/review")) return null;
+  if (news && !error && path === "/wardrobe/add") return null;
   return (
     <div className="mail"><div className="wide">
       <p role={error ? "alert" : "status"}>

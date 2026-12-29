@@ -10,12 +10,6 @@ const TYPES: Record<Slot, string> = {
   top: "Tops", dress: "Dresses", layer: "Layers", bottom: "Bottoms",
   outer: "Coats and jackets", shoes: "Shoes", accessory: "Accessories", special: "Swim, snow and slippers",
 };
-const PLURALS: Record<Kind, string> = {
-  tshirt: "T-shirts", polo: "Polos", shirt: "Shirts", blouse: "Blouses", sweater: "Sweaters", cardigan: "Cardigans",
-  hoodie: "Hoodies and sweatshirts", blazer: "Blazers", jacket: "Jackets", coat: "Coats", raincoat: "Raincoats", jeans: "Jeans",
-  trousers: "Trousers", shorts: "Shorts", skirt: "Skirts", dress: "Dresses", sneakers: "Sneakers", shoes: "Dress shoes",
-  boots: "Boots", sandals: "Sandals", accessory: "Accessories", swimwear: "Swimwear", snow: "Ski and snow wear", slippers: "Slippers",
-};
 /** Near shades share a group, or a small wardrobe would be a page of single items. */
 const SHADES: Record<string, [title: string, colors: Color[]]> = {
   black: ["Black", ["black"]],
@@ -60,5 +54,3 @@ function group<T extends Piece>(pieces: T[], titles: [string, string][], keyOf: 
 /** Sorts clothes into groups. Every piece lands in exactly one, and empty groups are left out. */
 export const bucketsOf = <T extends Piece>(pieces: T[], view: View) => group(pieces, RULES[view].titles, RULES[view].keyOf);
 
-/** The finer split inside one type: T-shirts apart from polos. */
-export const kindsOf = <T extends Piece>(pieces: T[]) => group(pieces, Object.entries(PLURALS), (p) => p.kind);

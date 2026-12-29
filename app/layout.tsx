@@ -8,13 +8,13 @@ import { PhotoStrip } from "@/components/photos";
 import { Nav } from "@/components/nav";
 import { currentUser } from "@/lib/auth";
 import { composioConfigured } from "@/lib/composio";
-import { getProfile } from "@/lib/data";
+import { getProfile, hasClothes } from "@/lib/data";
 import { canUseAi, googleConfigured } from "@/lib/env";
 import { googleConnected } from "@/lib/google";
 import { isDue } from "@/lib/mail";
 import "./globals.css";
 
-const font = Instrument_Sans({ subsets: ["latin"], variable: "--font" });
+const font = Instrument_Sans({ subsets: ["latin"], variable: "--font", axes: ["wdth"] });
 
 export const metadata: Metadata = { title: "DressUp", description: "What to wear today, from the clothes you own." };
 export const viewport: Viewport = { themeColor: "#ffffff", viewportFit: "cover" };
@@ -28,7 +28,7 @@ async function mailDue(user: Awaited<ReturnType<typeof currentUser>>) {
 
 export default async function Layout({ children }: { children: ReactNode }) {
   const user = await currentUser();
-  const due = await mailDue(user);
+  const [due, started] = await Promise.all([mailDue(user), user ? hasClothes(user.id) : false]);
   return (
     <html lang="en" className={font.variable}>
       <body>
@@ -36,7 +36,7 @@ export default async function Layout({ children }: { children: ReactNode }) {
         <header className="top">
           <div className="wide">
             <Link href="/" className="brand">DressUp</Link>
-            {user && <Nav />}
+            {user && <Nav started={started} />}
           </div>
         </header>
         {user && !user.isAnonymous && <MailCheck due={due} composio={composioConfigured()} />}

@@ -46,6 +46,7 @@ const tidy = <T extends ExtractedItem>(list: T[]) =>
     brand: i.brand?.slice(0, 60) || null,
     warmth: clamp(i.warmth, 0, 5),
     formality: clamp(i.formality, 1, 5),
+    waterproof: i.waterproof || i.kind === "raincoat",
   }));
 
 export async function extractFromReceipt(receipt: string): Promise<ExtractedReceiptItem[]> {

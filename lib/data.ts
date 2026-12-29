@@ -23,6 +23,12 @@ export async function getGarments(userId: string) {
   return db.select(listed).from(garment).where(and(eq(garment.userId, userId), ne(garment.status, "returned"))).orderBy(asc(garment.createdAt), asc(garment.name));
 }
 
+/** Whether there is a wardrobe to look at yet, rather than only imports waiting to be seen. */
+export async function hasClothes(userId: string) {
+  const db = await getDb();
+  return (await db.select({ id: garment.id }).from(garment).where(and(eq(garment.userId, userId), eq(garment.status, "owned"))).limit(1)).length > 0;
+}
+
 /** Includes returns still waiting for their purchase, which only the importer needs. */
 export async function getImportHistory(userId: string) {
   const db = await getDb();

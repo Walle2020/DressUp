@@ -97,6 +97,7 @@ export const profile = pgTable("profile", {
   spend: text().$type<SpendKey>(),
   /** Two-letter country, so shops that don't deliver there are left out. */
   country: text(),
+  /** No longer read. Kept so that the version of the site being replaced still works during a deploy. */
   onboarded: boolean().notNull().default(false),
   /** Whether order emails are read without being asked. */
   mailAuto: boolean("mail_auto").notNull().default(true),

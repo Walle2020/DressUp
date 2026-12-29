@@ -10,12 +10,13 @@ const LINKS = [
   { href: "/you", label: "You", icon: "M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8z M4.5 20c1-4 4-5.5 7.5-5.500s6.5 1.5 7.5 5.5" },
 ];
 
-/** Along the top on a computer, along the bottom within thumb's reach on a phone. */
-export function Nav() {
+/** Only the account until there is a wardrobe, so that a new person has one thing to do.
+ * Along the top on a computer, along the bottom within thumb's reach on a phone. */
+export function Nav({ started }: { started: boolean }) {
   const path = usePathname();
   return (
-    <nav className="nav" aria-label="Main">
-      {LINKS.map(({ href, label, icon }) => (
+    <nav className={started ? "nav" : "nav alone"} aria-label="Main">
+      {LINKS.filter((l) => started || l.href === "/you").map(({ href, label, icon }) => (
         <Link key={href} href={href} aria-current={(href === "/" ? path === "/" : path.startsWith(href)) ? "page" : undefined}>
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d={icon} /></svg>
           {label}

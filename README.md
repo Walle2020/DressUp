@@ -1,6 +1,6 @@
 # DressUp
 
-DressUp builds a catalogue of the clothes you own, suggests two outfits for each day of the week, and finds real products for the pieces that would add most to your wardrobe.
+DressUp builds a catalogue of the clothes you own, suggests two outfits each day, and finds real products for the pieces that would add most to your wardrobe.
 
 ## Run it locally
 
@@ -9,7 +9,7 @@ npm install
 npm run dev
 ```
 
-Open http://localhost:3000 and choose **Try a sample wardrobe**. No accounts or keys are needed: without `DATABASE_URL` the app keeps its data in `.data/`, using an embedded Postgres. To use Gmail or read photos, copy `.env.example` to `.env.local` and fill it in.
+Open http://localhost:3000 and choose **See an example**. No accounts or keys are needed: without `DATABASE_URL` the app keeps its data in `.data/`, using an embedded Postgres. To use Gmail or read photos, copy `.env.example` to `.env.local` and fill it in.
 
 ## Deploy on Vercel
 
@@ -69,6 +69,10 @@ The Shop page searches [Shopify's Global Catalog](https://shopify.dev/docs/agent
 Commission never affects which pieces are suggested. Shop links must be used exactly as Shopify returns them, or purchases are not credited.
 
 ## How it works
+
+A new person goes through four steps, in order: the landing page (`app/welcome`), building the wardrobe from Gmail and photos (`app/wardrobe/add`), looking over what was found (`app/wardrobe/review`), then two outfits for today (`app/page.tsx`). Shop suggests what to add. There is no questionnaire: Today asks for a city, Shop asks whose clothes to show, and the rest is optional under You.
+
+The garment drawings are flat outlines with folds and weave laid over them. After changing an outline in `components/garment-art.tsx`, run `python3 scripts/cloth.py`.
 
 - **AI reads, rules decide.** A model turns receipts and photos into structured garments (`lib/extract.ts`). Choosing outfits is ordinary code (`lib/stylist/engine.ts`): fast, free, testable and able to explain itself.
 - **Outfits** are scored on warmth against the feels-like temperature, dress level, rain, snow, colour, pattern, and how recently you wore each piece. Weekends are more casual, and meeting titles such as "client" or "interview" raise the dress level (`lib/stylist/occasion.ts`). Calendar entries are never sent to the model or stored.

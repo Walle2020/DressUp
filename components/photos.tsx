@@ -10,6 +10,8 @@ const count = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? on
 
 export function PhotoImport({ disabled, account }: { disabled: boolean; account: string }) {
   const run = useRun();
+  const router = useRouter();
+  useEffect(() => { if (run.found) router.refresh(); }, [run.found, router]);
   const { working, total, done, found, again, repeats, before, unread, asks, finds, error } = run;
   const notes = [
     repeats > 0 && `Skipped ${count(repeats, "repeat")}.`,
@@ -32,8 +34,7 @@ export function PhotoImport({ disabled, account }: { disabled: boolean; account:
       <div className="row">
         {working ? <button type="button" className="button quiet" onClick={() => photoRun.stop()}>Stop</button> : (
           <>
-            {found > 0 && <Link className="button" href="/wardrobe/review">Review what was found</Link>}
-            <label className={`button file ${found ? "quiet" : ""}`}>
+            <label className={`button file ${total ? "quiet" : ""}`}>
               {total ? "Choose more photos" : "Choose photos"}
               <input
                 type="file" accept="image/jpeg,image/png,image/webp" multiple disabled={disabled}

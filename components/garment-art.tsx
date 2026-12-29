@@ -1,6 +1,7 @@
 import { COLORS, KINDS, type Color, type Kind, type Pattern } from "@/lib/wardrobe";
 
 // Garments lie flat in a 100 by 120 box. A path in `side` is drawn twice, mirrored.
+// `line` is where the seams go. scripts/cloth.py reads all four, so run it after changing one.
 interface Drawing { side?: string; body: string; line?: string; inside?: string }
 
 const LONG_SLEEVE = "M32 23 C24 25 19 29 17 36 L5.5 86 C5 89 6.5 91 9 91.6 L16 93 C18.5 93.5 20.5 92 21 89.5 L31 54 Z";
@@ -103,8 +104,8 @@ const DRAWINGS: Record<Kind, Drawing> = {
     line: "M9 85 L91 85 M36 50 C34 62 40 70 50 74 L52 62 M42 57 L37 64 M47 61 L42 69 M70 72 C73 76 74 80 74 84",
   },
   boots: {
-    body: "M24 12 L56 12 C57 12 58 13 58 14 L56 60 C58 70 78 72 87 79 C92 83 92 89 91 93 L44 93 L42 98 L20 98 C18 98 18 96 18 95 L22 14 C22 13 23 12 24 12 Z",
-    line: "M18.5 92 L91 92 M43 12 L41 40 C44 47 50 50 56.5 50 M58 13 L56.5 50 M27 13 L25 40 M36 8 L36 13 M72 73 C76 78 77 84 76 91",
+    body: "M21 38 C30 41 40 41 50 38 C51 38 52 39 52 40 L53 58 C57 70 78 72 87 79 C92 83 92 89 91 93 L44 93 L42 98 L16 98 C14 98 14 96 14 95 L19 40 C19 39 20 38 21 38 Z",
+    line: "M14.5 92 L91 92 M29 41 L31 62 C33 67 39 67 41 62 L44 40",
   },
   sandals: {
     body: "M8 80 C26 74 40 80 56 80 C72 80 86 74 92 80 C95 84 92 88 86 88 L14 88 C8 88 5 84 8 80 Z M18 78 C20 60 30 54 38 60 L48 79 L38 79 L32 68 C28 66 26 70 26 78 Z M58 80 C60 64 74 60 82 77 L74 79 C70 70 66 72 66 80 Z",
@@ -135,10 +136,6 @@ export function GarmentDefs() {
   return (
     <svg width="0" height="0" aria-hidden="true" style={{ position: "absolute" }}>
       <defs>
-        <linearGradient id="g-body" x1="0" x2="1" y1="0" y2="0.25">
-          <stop offset="0" stopColor="#fff" stopOpacity="0.16" /><stop offset="0.45" stopColor="#fff" stopOpacity="0" /><stop offset="1" stopColor="#000" stopOpacity="0.16" />
-        </linearGradient>
-        <linearGradient id="g-side" x1="0" x2="1" y1="0" y2="0"><stop offset="0" stopColor="#000" stopOpacity="0.06" /><stop offset="1" stopColor="#000" stopOpacity="0.24" /></linearGradient>
         {([["light", "rgb(255 255 255 / 0.45)"], ["dark", "rgb(20 30 60 / 0.38)"]] as const).map(([tone, ink]) => (
           <g key={tone}>
             <pattern id={`p-striped-${tone}`} width="10" height="7" patternUnits="userSpaceOnUse"><path d="M0 1.5 H10" stroke={ink} strokeWidth="2.2" /></pattern>
@@ -163,22 +160,24 @@ export function GarmentArt({ kind, color, pattern = "plain", imageUrl, name }: {
     // eslint-disable-next-line @next/next/no-img-element
     return <img className="garment-photo" src={imageUrl} alt={label} loading="lazy" referrerPolicy="no-referrer" />;
   }
-  const { side, body, line, inside } = DRAWINGS[kind];
+  const { side, body, inside } = DRAWINGS[kind];
   const dark = DARK.has(color);
   const tone = dark ? "light" : "dark"; // of the print, so it shows up on the cloth
   const fill = COLORS[color].hex;
-  const edge = { stroke: "#000", strokeOpacity: dark ? 0.35 : 0.2, strokeWidth: 0.7, strokeLinejoin: "round" as const };
-  const sleeve = side && <><path d={side} fill={fill} {...edge} />{pattern !== "plain" && pattern !== "graphic" && <path d={side} fill={`url(#p-${pattern}-${tone})`} />}<path d={side} fill="url(#g-side)" /></>;
+  const edge = { stroke: "#000", strokeOpacity: dark ? 0.3 : 0.14, strokeWidth: 0.4, strokeLinejoin: "round" as const };
+  const print = pattern !== "plain" && `url(#p-${pattern}-${tone})`;
+  const sleeve = side && <><path d={side} fill={fill} {...edge} />{print && pattern !== "graphic" && <path d={side} fill={print} />}</>;
   return (
     <svg className="garment-art" viewBox="0 0 100 120" role="img" aria-label={label}>
       {sleeve}
       {sleeve && <g transform="matrix(-1 0 0 1 100 0)">{sleeve}</g>}
-      {inside && <><path d={inside} fill={fill} /><path d={inside} fill="#000" fillOpacity="0.28" /></>}
+      {inside && <path d={inside} fill={fill} />}
       <path d={body} fill={fill} {...edge} />
-      {pattern !== "plain" && <path d={body} fill={`url(#p-${pattern}-${tone})`} />}
-      <path d={body} fill="url(#g-body)" />
+      {print && <path d={body} fill={print} />}
+      {kind === "accessory" && <path d="M34 48 V34 C34 14 66 14 66 34 V48" fill="none" stroke={fill} strokeWidth="4" />}
       {kind === "sneakers" && <path d="M7.5 80 L92 80 L92 88 L8 88 Z" fill="#fff" fillOpacity="0.85" />}
-      {line && <path d={line} fill="none" stroke={dark ? "#fff" : "#000"} strokeOpacity={dark ? 0.3 : 0.26} strokeWidth="0.9" strokeLinecap="round" strokeLinejoin="round" />}
+      {/* Folds, seams and weave, from scripts/cloth.py. */}
+      <image href={`/cloth/${kind}.webp`} width="100" height="120" />
     </svg>
   );
 }

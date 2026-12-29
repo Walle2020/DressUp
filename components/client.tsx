@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { useFormStatus } from "react-dom";
 import { useActionState, useEffect, useRef, useState, useTransition, type ReactNode } from "react";
 import {
-  connectGoogle, deleteAccount, importReceiptText, loadSample, saveGarment, saveSettings, setTimezone,
+  connectGoogle, deleteAccount, importReceiptText, loadSample, saveCity, saveGarment, saveSettings, setTimezone,
   type FormState,
 } from "@/app/actions";
 import { authClient } from "@/lib/auth-client";
@@ -60,29 +60,32 @@ export function SignIn({ google, composio }: { google: boolean; composio: boolea
   const trySample = () => start(async () => {
     const { error } = await authClient.signIn.anonymous();
     if (error) {
-      return setError(error.status === 429 ? "Too many tries at once. Wait ten seconds, then try again." : "The sample could not start. Reload the page and try again.");
+      return setError(error.status === 429 ? "Too many tries at once. Wait ten seconds, then try again." : "The example could not start. Reload the page and try again.");
     }
     await loadSample();
     router.replace("/");
   });
-  const signIn = () => start(async () => {
-    const { error } = await authClient.signIn.social({ provider: "google", ...(!composio && { scopes: GOOGLE_SCOPES }), callbackURL: "/" });
-    if (error) setError("Google sign-in did not start. Try again.");
-  });
   return (
-    <div className="stack">
+    <div>
       <div className="row">
-        {google && <button type="button" className="button" onClick={signIn} disabled={pending}>Sign in with Google</button>}
-        <button type="button" className={google ? "button quiet" : "button"} onClick={trySample} disabled={pending} aria-busy={pending}>
-          Try a sample wardrobe
-        </button>
+        {google && <GoogleButton mode="sign-in" composio={composio}>Build my wardrobe</GoogleButton>}
+        <button type="button" className={google ? "link" : "button"} onClick={trySample} disabled={pending} aria-busy={pending}>See an example</button>
       </div>
-      {google && <p className="small">{composio
-        ? "Signing in shares only your name, email address and picture. You can connect Gmail and Calendar afterwards."
-        : "Google will ask to let DressUp read your Gmail and Calendar. It finds clothes in your order emails, using an AI service, and checks for new ones when you visit. It can't send, change or delete anything."}</p>}
-      {google && <p className="small"><Link href="/privacy">How DressUp uses your information</Link></p>}
       {error && <p className="error" role="alert">{error}</p>}
+      {google && <p className="small">Starts with your Google account. <Link href="/privacy">How DressUp uses your information</Link></p>}
     </div>
+  );
+}
+
+/** Asked on Today, where it makes the difference. */
+export function CityForm() {
+  const [state, action] = useActionState(saveCity, null);
+  return (
+    <form action={action} className="city">
+      <label className="field">Where are you today?<input name="city" autoComplete="address-level2" placeholder="For example, Chicago" required /></label>
+      <Submit>Use my weather</Submit>
+      {state?.error && <p className="error" role="alert">{state.error}</p>}
+    </form>
   );
 }
 
@@ -99,7 +102,8 @@ export function GoogleButton({ mode, composio, app = "gmail", children }: {
       else window.location.href = result.url;
       return;
     }
-    const options = { provider: "google" as const, ...(!composio && { scopes: GOOGLE_SCOPES }), callbackURL: "/wardrobe/add" };
+    const options = { provider: "google" as const, ...(!composio && { scopes: GOOGLE_SCOPES }), // Today sends anyone without clothes to build their wardrobe first.
+      callbackURL: window.location.pathname === "/welcome" ? "/" : "/wardrobe/add" };
     const { error } = mode === "sign-in" ? await authClient.signIn.social(options) : await authClient.linkSocial(options);
     if (error) setError("Google did not open. Try again.");
   });
@@ -169,7 +173,7 @@ export function PickForm({ action, field, kind, children }: { action: (form: For
   useEffect(count, [children, field]);
   const [on, off] = counts ?? [0, 0];
   const label = kind === "basics" ? (on ? `Add ${on} to my wardrobe` : "Tick what you own")
-    : !on ? `Remove all ${off}` : off ? `Keep ${on}, remove ${off}` : `Keep all ${on}`;
+    : !on ? "None of these are mine" : `Save ${on} ${on === 1 ? "piece" : "pieces"}${off ? `, leave out ${off}` : ""}`;
   return (
     <form ref={ref} action={action} onChange={count} className={kind}>
       {children}

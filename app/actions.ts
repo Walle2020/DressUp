@@ -10,7 +10,7 @@ import { getGarments, getImportHistory, getProfile } from "@/lib/data";
 import { isDay, isTimezone } from "@/lib/dates";
 import { BASICS } from "@/lib/basics";
 import { getDb, schema } from "@/lib/db";
-import type { Garment } from "@/lib/db/schema";
+import type { Garment, Profile } from "@/lib/db/schema";
 import { canUseAi } from "@/lib/env";
 import { extractFromReceipt } from "@/lib/extract";
 import { saveImport } from "@/lib/importer";
@@ -50,9 +50,7 @@ export async function loadSample() {
       })),
     );
   }
-  // The sample is for looking around, so it skips the questions.
   await getProfile(user.id);
-  await db.update(profile).set({ onboarded: true }).where(eq(profile.userId, user.id));
   refresh();
 }
 
@@ -106,15 +104,38 @@ export async function saveSettings(_: FormState, form: FormData): Promise<FormSt
       style: isStyle(style) ? style : null,
       spend: isSpend(spend) ? spend : null,
       runs: runs === "cold" || runs === "hot" ? runs : "average",
-      onboarded: true,
       workFormality: workFormality >= 1 && workFormality <= 5 ? Math.round(workFormality) : 3,
       ...place,
     })
     .where(eq(profile.userId, user.id));
   refresh();
   if (error) return { error };
-  if (form.get("next") === "add") redirect("/wardrobe/add");
   return { saved: "Settings saved" };
+}
+
+/** The one thing Today has to ask for. Everything else can wait for the You page. */
+export async function saveCity(_: FormState, form: FormData): Promise<FormState> {
+  const user = await requireUser();
+  const city = String(form.get("city") ?? "").trim().slice(0, 100);
+  if (!city) return { error: "Type your city." };
+  try {
+    const place = await findPlace(city);
+    if (!place) return { error: `No city matches "${city}". Check the spelling.` };
+    await getProfile(user.id);
+    await (await getDb()).update(profile).set(place).where(eq(profile.userId, user.id));
+  } catch (error) {
+    console.error("City search failed", error);
+    return { error: "The city search is not responding. Try again in a minute." };
+  }
+  refresh();
+  return null;
+}
+
+export async function setShopFor(shopFor: Profile["shopFor"]) {
+  const user = await requireUser();
+  if (!["women", "men", "all"].includes(shopFor)) return;
+  await (await getDb()).update(profile).set({ shopFor }).where(eq(profile.userId, user.id));
+  refresh();
 }
 
 export async function saveGarment(_: FormState, form: FormData): Promise<FormState> {
@@ -161,13 +182,17 @@ export async function finishReview(form: FormData) {
   const keep = form.getAll("keep").map(String).filter((id) => shown.includes(id));
   if (!shown.length) return;
   const waiting = and(eq(garment.userId, user.id), eq(garment.status, "review"));
+  const first = !(await getGarments(user.id)).some((g) => g.status === "owned" && g.source !== "sample");
   await (await getDb()).transaction(async (tx) => {
     // Imports that arrived after the page was opened are not in `shown`, so they stay for next time.
     await tx.delete(garment).where(and(waiting, inArray(garment.id, shown), keep.length ? notInArray(garment.id, keep) : undefined));
     if (keep.length) await tx.update(garment).set({ status: "owned" }).where(and(waiting, inArray(garment.id, keep)));
+    // The example clothes have done their job once someone has their own.
+    if (keep.length) await tx.delete(garment).where(and(eq(garment.userId, user.id), eq(garment.source, "sample")));
   });
   refresh();
-  redirect("/wardrobe");
+  // The first time, go straight to what it was all for.
+  redirect(first && keep.length ? "/" : "/wardrobe");
 }
 
 export async function addBasics(form: FormData) {

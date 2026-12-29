@@ -1,26 +1,27 @@
 import Link from "next/link";
 import { Suspense } from "react";
-import { ownStaple } from "../actions";
+import { ownStaple, setShopFor } from "../actions";
 import { ActionButton, ShopLink } from "@/components/client";
 import { GarmentArt } from "@/components/garment-art";
 import { requireUser } from "@/lib/auth";
 import { getGarments, getProfile } from "@/lib/data";
 import type { Profile } from "@/lib/db/schema";
-import { earnsCommission, findProducts, priceLimits } from "@/lib/shop";
+import { earnsCommission, findProducts } from "@/lib/shop";
+import { slotOf } from "@/lib/wardrobe";
 import { findGaps, shopLinks, type Gap } from "@/lib/stylist/gaps";
 
-async function Products({ gap, profile, max, sale }: { gap: Gap; profile: Profile; max?: number; sale: boolean }) {
-  const products = await findProducts(gap, profile, { max, sale });
+async function Products({ gap, profile }: { gap: Gap; profile: Profile }) {
+  const products = await findProducts(gap, profile);
   if (!products?.length) {
     return (
       <p>
-        {products ? `Nothing ${sale ? "on sale" : "suitable"} right now${max ? " within that price" : ""}. ` : "Live products are not loading. "}
+        {products ? "Nothing suitable right now. " : "Live products are not loading. "}
         Search {shopLinks(gap.name, profile.shopFor).map((s, i) => <span key={s.store}>{i > 0 && ", "}<a href={s.url} target="_blank" rel="noreferrer">{s.store}</a></span>)}
       </p>
     );
   }
   return (
-    <ul className="products">
+    <ul className={slotOf(gap) === "shoes" ? "products whole" : "products"}>
       {products.map((p) => (
         <li key={p.id}>
           <ShopLink href={p.url} kind={gap.kind} shop={p.shop} promoted={p.promoted}>
@@ -43,24 +44,19 @@ const Waiting = () => (
   </ul>
 );
 
-export default async function Shop({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
+const WHOSE = { women: "Women's", men: "Men's", all: "Both" } as const;
+
+export default async function Shop() {
   const user = await requireUser();
-  const [profile, garments, query] = await Promise.all([getProfile(user.id), getGarments(user.id), searchParams]);
+  const [profile, garments] = await Promise.all([getProfile(user.id), getGarments(user.id)]);
   const owned = garments.filter((g) => g.status === "owned");
-  const gaps = findGaps(owned, profile, 4);
+  const gaps = findGaps(owned, profile, 3);
   const byId = new Map(owned.map((g) => [g.id, g]));
-  const limits = priceLimits(profile.country);
-  const max = limits.find((l) => String(l.max) === query.max)?.max;
-  const sale = query.sale === "1";
-  const href = (to: { max?: number; sale: boolean }) => {
-    const q = new URLSearchParams({ ...(to.max && { max: String(to.max) }), ...(to.sale && { sale: "1" }) });
-    return q.size ? `/shop?${q}` : "/shop";
-  };
 
   return (
     <div className="wide page">
       <h1>Worth adding</h1>
-      <p className="soft">The few pieces that would do most for the clothes you own, on hot, mild, cool and freezing days, wet and dry. What is listed here depends only on your wardrobe and your style.</p>
+      <p className="lead">The few pieces that would make the most new outfits with what you own.</p>
       {gaps.length === 0 ? (
         <div className="empty">
           <h2>{owned.length < 4 ? "Add a few more clothes first" : "Nothing you need"}</h2>
@@ -69,11 +65,9 @@ export default async function Shop({ searchParams }: { searchParams: Promise<Rec
         </div>
       ) : (
         <>
-          <nav className="chips" aria-label="Price">
-            {limits.length > 0 && <Link href={href({ sale })} scroll={false} aria-current={!max ? "true" : undefined}>Any price</Link>}
-            {limits.map((l) => <Link key={l.max} href={href({ max: l.max, sale })} scroll={false} aria-current={max === l.max ? "true" : undefined}>{l.label}</Link>)}
-            <Link href={href({ max, sale: !sale })} scroll={false} aria-current={sale ? "true" : undefined}>On sale</Link>
-          </nav>
+          <div className="chips" role="group" aria-label="Which clothes to show">
+            {(Object.keys(WHOSE) as (keyof typeof WHOSE)[]).map((w) => <ActionButton key={w} className={profile.shopFor === w ? "on" : ""} action={setShopFor.bind(null, w)}>{WHOSE[w]}</ActionButton>)}
+          </div>
           {earnsCommission && <p className="small">DressUp may earn a commission if you buy through these links. Paid placements are marked “Promoted”.</p>}
         </>
       )}
@@ -82,7 +76,7 @@ export default async function Shop({ searchParams }: { searchParams: Promise<Rec
           <header>
             <div>
               <h2>{gap.name}</h2>
-              <p className="soft">Makes at least {gap.newOutfits} new {gap.newOutfits === 1 ? "outfit" : "outfits"} with what you own. Helps most on {gap.helps.join(" and ")}.</p>
+              <p className="soft">Makes at least {gap.newOutfits} new {gap.newOutfits === 1 ? "outfit" : "outfits"} with what you own.</p>
               <ActionButton className="link" action={ownStaple.bind(null, gap.name)}>I already own one</ActionButton>
             </div>
             <div className="with">
@@ -90,7 +84,7 @@ export default async function Shop({ searchParams }: { searchParams: Promise<Rec
               {gap.wearWith.flatMap((id) => byId.get(id) ?? []).map((g) => <Link key={g.id} href={`/wardrobe/${g.id}`} title={g.name}><GarmentArt {...g} /></Link>)}
             </div>
           </header>
-          <Suspense key={`${max}-${sale}`} fallback={<Waiting />}><Products gap={gap} profile={profile} max={max} sale={sale} /></Suspense>
+          <Suspense key={profile.shopFor} fallback={<Waiting />}><Products gap={gap} profile={profile} /></Suspense>
         </section>
       ))}
     </div>

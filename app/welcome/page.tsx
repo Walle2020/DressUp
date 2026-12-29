@@ -1,38 +1,86 @@
 import { redirect } from "next/navigation";
 import { SignIn } from "@/components/client";
 import { GarmentArt } from "@/components/garment-art";
+import { Rail } from "@/components/rail";
 import { currentUser } from "@/lib/auth";
 import { composioConfigured } from "@/lib/composio";
 import { googleConfigured, missingSetup } from "@/lib/env";
 import { SAMPLE } from "@/lib/sample";
 
-const PARADE = ["Camel wool coat", "White Oxford shirt", "Dark jeans", "Navy merino sweater", "Olive linen shirt", "Beige chinos", "Denim jacket", "Burgundy T-shirt", "Navy polo"];
+const named = (...names: string[]) => names.map((n) => SAMPLE.find((s) => s.name === n)!);
+
+const ORDERS = [
+  { shop: "Order confirmed", line: "Merino crew neck, navy", piece: "Navy merino sweater" },
+  { shop: "Your receipt", line: "Stretch chino, stone", piece: "Beige chinos" },
+  { shop: "A photo from Saturday", line: "You, in a denim jacket", piece: "Denim jacket" },
+];
+const DAYS = [
+  { sky: "cold", day: "Tuesday", brief: "41° and dry, a workday", pieces: ["Camel wool coat", "Light blue poplin shirt", "Beige chinos", "Brown Chelsea boots"] },
+  { sky: "warm", day: "Saturday", brief: "74° and clear, a day off", pieces: ["Olive linen shirt", "Navy shorts", "White sneakers"] },
+];
 
 export default async function Welcome() {
   const missing = missingSetup();
   if (!missing.length && (await currentUser())) redirect("/");
+  const start = missing.length ? (
+    <p>One step left to set up this site: in the Vercel project settings, add {missing.map((m, i) => <span key={m}>{i > 0 && " and "}<code>{m}</code></span>)}, then redeploy.</p>
+  ) : <SignIn google={googleConfigured} composio={composioConfigured()} />;
   return (
-    <>
-      <section className="welcome">
+    <div className="landing">
+      <section className="hero">
         <div className="wide">
-          <h1>Get dressed from the clothes you already own</h1>
-          <p>DressUp learns your wardrobe from your photos and order emails, then picks two outfits a day for the weather, your calendar and what you wore last.</p>
-          {missing.length ? (
-            <div className="empty">
-              <h2>One step left to set up this site</h2>
-              <p>In the Vercel project settings, add {missing.map((m, i) => <span key={m}>{i > 0 && " and "}<code>{m}</code></span>)}, then redeploy. The README explains where each one comes from.</p>
-            </div>
-          ) : <SignIn google={googleConfigured} composio={composioConfigured()} />}
+          <h1>You already own a great outfit</h1>
+          <div>
+            <p>DressUp finds everything in your wardrobe, dresses you from it each morning, and tells you the one piece worth adding.</p>
+            {start}
+          </div>
         </div>
-        <ul className="parade" aria-hidden="true">
-          {PARADE.map((n) => SAMPLE.find((s) => s.name === n)!).map((s) => <li key={s.name}><GarmentArt {...s} /></li>)}
+        <Rail />
+      </section>
+
+      <section className="act wide">
+        <div>
+          <h2>Your wardrobe, catalogued</h2>
+          <p>Connect Gmail and choose some photos. DressUp reads three years of orders, spots what you wear in pictures, and sorts it all by type, color, style and season.</p>
+        </div>
+        <ul className="orders" aria-label="For example">
+          {ORDERS.map(({ shop, line, piece }) => (
+            <li key={line}>
+              <div><small>{shop}</small><strong>{line}</strong></div>
+              <span className="art"><GarmentArt {...named(piece)[0]} /></span>
+            </li>
+          ))}
         </ul>
       </section>
-      <section className="wide steps section">
-        <div><h2>Your clothes, collected</h2><p className="soft">DressUp reads your order emails and any photos you choose, sorts what it finds, and asks you to confirm what is yours.</p></div>
-        <div><h2>Two outfits a day</h2><p className="soft">Each fits the forecast, the kind of day and your calendar, and says why it was picked.</p></div>
-        <div><h2>Buy less, better</h2><p className="soft">See the few pieces that would make the most new outfits with what you have.</p></div>
+
+      <section className="act dressed">
+        <div className="wide">
+          <h2>Dressed for the day you&apos;re having</h2>
+          <p>Every morning, two outfits from your own clothes, picked for the weather and whether it&apos;s a workday or a day off.</p>
+          <div className="days">
+            {DAYS.map(({ sky, day, brief, pieces }) => (
+              <figure key={day} className={`sky-${sky}`}>
+                <figcaption><strong>{day}</strong>{brief}</figcaption>
+                <div className="flatlay" data-count={pieces.length}>{named(...pieces).map((s) => <span key={s.name}><GarmentArt {...s} /></span>)}</div>
+              </figure>
+            ))}
+          </div>
+        </div>
       </section>
-    </>
+
+      <section className="act wide upgrade">
+        <div className="missing"><GarmentArt kind="blazer" color="navy" name="Navy blazer" /></div>
+        <div>
+          <h2>The next piece, chosen well</h2>
+          <p>DressUp tries new pieces against what you own and shows you the few that make the most new outfits, with places to buy them.</p>
+          <p className="goes">A navy blazer would work with these five</p>
+          <ul>{named("White Oxford shirt", "Grey T-shirt", "Cream cable sweater", "Dark jeans", "Beige chinos").map((s) => <li key={s.name}><GarmentArt {...s} /></li>)}</ul>
+        </div>
+      </section>
+
+      <section className="closing">
+        <div className="wide"><h2>See what you own</h2>{start}</div>
+      </section>
+    </div>
   );
 }

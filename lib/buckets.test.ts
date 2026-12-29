@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { bucketsOf, kindsOf, VIEWS, type View } from "./buckets";
+import { bucketsOf, VIEWS, type View } from "./buckets";
 import { COLOR_KEYS, KIND_KEYS, KINDS, type Color, type Kind, type Piece } from "./wardrobe";
 
 const piece = (kind: Kind, color: Color = "navy", over: Partial<Piece> = {}): Piece =>
@@ -14,7 +14,6 @@ describe("buckets", () => {
       expect(ids.length).toBe(all.length);
       expect(new Set(ids).size).toBe(all.length);
     }
-    expect(kindsOf(all).length).toBe(KIND_KEYS.length);
   });
   it("sorts by color, style and season", () => {
     expect(titles([piece("polo", "denim"), piece("jeans", "navy"), piece("shirt", "cream")], "color")).toEqual(["White and cream", "Navy and blue"]);

@@ -96,10 +96,8 @@ async function search(catalog: Record<string, unknown>): Promise<CatalogProduct[
 
 const CHILD = /\b(kids?|boys?|girls?|toddlers?|bab(?:y|ies)|infants?|youth|child(?:ren)?|juniors?)\b/i;
 
-/** Price limits are offered only where 50, 100 and 200 are sensible amounts. */
-export const priceLimits = (country: string | null) => (["USD", "GBP", "EUR", "CAD", "AUD"].includes(CURRENCY[country ?? "US"]) ? [50, 100, 200].map((max) => ({ max, label: `Under ${money({ amount: max * 100, currency: CURRENCY[country ?? "US"] })}` })) : []);
 
-const UNWANTED = /\b(motorcycle|costume|cosplay|scrubs?|hi-vis|dog|pet)\b/i;
+const UNWANTED = /\b(motorcycle|costume|cosplay|scrubs?|hi-vis|high[- ]visibility|reflective|ppe|safety|dog|pet)\b/i;
 
 /** Words that show a product really is the garment asked for. Search alone puts rain boots among raincoats. */
 const IS_A: Partial<Record<Kind, RegExp>> = {

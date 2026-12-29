@@ -17,10 +17,10 @@ export default async function Review() {
   const on = (day: string) => format(day, { day: "numeric", month: "short", year: "numeric" });
   return (
     <div className="wide page">
-      <h1>Which of these do you still have?</h1>
-      <p className="soft">
-        Untick gifts, returns and anything you no longer wear.
-        {returns > 0 && ` ${returns === 1 ? "One has" : `${returns} have`} a return email, so ${returns === 1 ? "it is" : "they are"} already unticked.`}
+      <h1>Here&apos;s your wardrobe</h1>
+      <p className="lead">
+        {waiting.length} {waiting.length === 1 ? "piece" : "pieces"}, sorted by type. Tap anything that isn&apos;t yours any more to leave it out.
+        {returns > 0 && ` ${returns === 1 ? "One looks" : `${returns} look`} returned, so ${returns === 1 ? "it is" : "they are"} already left out.`}
       </p>
       <PickForm action={finishReview} field="keep" kind="review">
         {groups.map(({ key, title, items }) => (

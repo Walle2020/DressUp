@@ -20,7 +20,7 @@ describe("products", () => {
   });
   it("shows only the garment asked for", () => {
     const names = (kind: "raincoat" | "shirt" | "shoes", ...titles: string[]) => pickProducts(titles.map((t) => product(t, t)), "US", { ...all, kind }).map((p) => p.title);
-    expect(names("raincoat", "Chelsea ankle rain boots", "Waterproof motorcycle jacket", "Men's Rain Jacket", "Beige trench coat")).toEqual(["Men's Rain Jacket", "Beige trench coat"]);
+    expect(names("raincoat", "Chelsea ankle rain boots", "Waterproof motorcycle jacket", "High Visibility Rain Coat", "Men's Rain Jacket", "Beige trench coat")).toEqual(["Men's Rain Jacket", "Beige trench coat"]);
     expect(names("shirt", "White T-shirt", "Grey sweatshirt", "White Oxford", "Linen shirt")).toEqual(["White Oxford", "Linen shirt"]);
     expect(names("shoes", "Loafer clogs", "Penny loafer", "Leather sneaker")).toEqual(["Loafer clogs", "Penny loafer"]);
   });
