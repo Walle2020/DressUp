@@ -19,6 +19,19 @@ export function ConnectionResult({ outcome }: { outcome: unknown }) {
   return null;
 }
 
+/** For guests, who have no Google address to match a mailbox to. */
+export function SignInFirst({ composio }: { composio: boolean }) {
+  return (
+    <section className="banner">
+      <div className="stack">
+        <h2>Sign in to use your email and photos</h2>
+        <p>You are using a guest account. Sign in with Google{composio ? ", then connect Gmail," : ""} and DressUp finds the clothes in your order emails. Anything you added yourself comes with you.</p>
+        <div><GoogleButton mode="sign-in" composio={composio}>Sign in with Google</GoogleButton></div>
+      </div>
+    </section>
+  );
+}
+
 /** Leads a new person through both connections, one after the other. */
 export function ConnectSteps({ gmail, calendar, returned }: { gmail: boolean; calendar: boolean; returned: boolean }) {
   if (gmail && calendar) {

@@ -4,7 +4,7 @@ import { CheckMail } from "@/components/mail";
 import { PhotoImport } from "@/components/photos";
 import { GarmentFields } from "@/components/garment-fields";
 import { requireUser } from "@/lib/auth";
-import { ConnectionResult, ConnectSteps } from "@/components/connection";
+import { ConnectionResult, ConnectSteps, SignInFirst } from "@/components/connection";
 import { composioConfigured } from "@/lib/composio";
 import { getProfile } from "@/lib/data";
 import { canUseAi, googleConfigured } from "@/lib/env";
@@ -25,7 +25,8 @@ export default async function Add({ searchParams }: { searchParams: Promise<{ go
       <p className="soft">Start with any of these. Each one fills in what the others miss.</p>
       <ConnectionResult outcome={google} />
       {composio && googleConfigured && !user.isAnonymous && <ConnectSteps gmail={connected} calendar={calendar} returned={google === "connected"} />}
-      {!ai && <div className="banner"><p>Reading photos and receipts needs a Google sign-in. Ticking basics and adding by hand both work.</p></div>}
+      {googleConfigured && user.isAnonymous && <SignInFirst composio={composio} />}
+      {!ai && !(googleConfigured && user.isAnonymous) && <div className="banner"><p>Reading photos and receipts needs a Google sign-in. Ticking basics and adding by hand both work.</p></div>}
       <div className="ways section">
         <section className="way first">
           <h2>Photos of you</h2>
