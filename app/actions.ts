@@ -16,7 +16,7 @@ import { extractFromReceipt } from "@/lib/extract";
 import { saveImport } from "@/lib/importer";
 import type { ImportResult } from "@/lib/mail";
 import { composioConfigured, isGoogleApp } from "@/lib/composio";
-import { beginConnection, disconnect } from "@/lib/connections";
+import { beginConnection, deleteUser, disconnect } from "@/lib/connections";
 import { OVER, useQuota } from "@/lib/quota";
 import { isAgeRange, isSpend, isStyle } from "@/lib/person";
 import { SAMPLE } from "@/lib/sample";
@@ -227,6 +227,17 @@ export async function disconnectGoogle(app: string) {
   if (!composioConfigured() || !isGoogleApp(app)) return;
   await disconnect(user.id, app);
   refresh();
+}
+
+/** Returns an error to show, or nothing when the account is gone. */
+export async function deleteAccount(): Promise<string | undefined> {
+  const user = await requireUser();
+  try {
+    await deleteUser(user.id);
+  } catch (error) {
+    console.error("Account not deleted", error);
+    return "Your account could not be deleted just now. Try again in a minute.";
+  }
 }
 
 export async function importReceiptText(text: string): Promise<ImportResult> {

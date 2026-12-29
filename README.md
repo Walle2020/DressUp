@@ -80,6 +80,8 @@ Commission never affects which pieces are suggested. Shop links must be used exa
 - **Imports wait for review**, because receipts include gifts and returns. Return emails are matched to purchases (`lib/receipts.ts`) and flag the item; nothing is removed without you.
 - **Privacy.** Composio holds the Google permission and passes on each Gmail and Calendar request. Without Composio, Google tokens are encrypted in the database. The text of matching order emails and the photos you pick are sent to the model. Only clothing details and garment crops are stored. Product searches carry the garment, department, country and price range, never who is asking.
 
+- **Leaving.** Deleting an account under You removes its Composio connections and all its data. `app/privacy/page.tsx` tells people what is read, kept and shared, so update it when that changes.
+
 ## Checks
 
 ```bash

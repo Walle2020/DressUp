@@ -10,7 +10,8 @@ vi.mock("./db", async () => ({ getDb: async () => h.db, schema: await import("./
 vi.mock("./auth", () => ({ currentUser: async () => h.user, getAuth: vi.fn() }));
 vi.mock("next/headers", () => ({ headers: vi.fn() }));
 
-import { beginConnection, connectedAccount, disconnect, finishConnection } from "./connections";
+import { eq } from "drizzle-orm";
+import { beginConnection, connectedAccount, deleteUser, disconnect, finishConnection } from "./connections";
 import { eventsOn, GoogleAccessError, listReceipts } from "./google";
 import { MONTHLY, useQuota } from "./quota";
 
@@ -107,6 +108,27 @@ describe("connecting an account", () => {
     expect(accounts[old]).toBeUndefined();
     await disconnect("ana", "gmail");
     expect(accounts).toEqual({});
+  });
+});
+
+describe("deleting an account", () => {
+  it("removes connections and data, and keeps both if Composio cannot be reached", async () => {
+    const bob = { id: "bob", email: "bob@example.com" };
+    await db.insert(schema.user).values({ ...bob, name: "Bob" });
+    const id = await start("bob");
+    approve(id, bob.email);
+    await finishConnection(bob, "gmail", id);
+    await useQuota("bob", "mail", 1);
+    const users = () => db.select().from(schema.user).where(eq(schema.user.id, "bob"));
+    const normal = globalThis.fetch;
+    vi.stubGlobal("fetch", async () => new Response("{}", { status: 500 }));
+    await expect(deleteUser("bob")).rejects.toThrow("500");
+    expect(await users()).toHaveLength(1);
+    vi.stubGlobal("fetch", normal);
+    await deleteUser("bob");
+    expect(await users()).toHaveLength(0);
+    expect(await db.select().from(schema.connection)).toHaveLength(0);
+    expect(accounts[id]).toBeUndefined();
   });
 });
 

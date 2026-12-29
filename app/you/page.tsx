@@ -1,5 +1,6 @@
+import Link from "next/link";
 import { disconnectGoogle, setMailAuto } from "../actions";
-import { ActionButton, GoogleButton, SettingsForm, SignOut } from "@/components/client";
+import { ActionButton, DeleteAccount, GoogleButton, SettingsForm, SignOut } from "@/components/client";
 import { ProfileFields } from "@/components/profile-fields";
 import { requireUser } from "@/lib/auth";
 import { AccessNote } from "@/components/connection";
@@ -45,6 +46,7 @@ export default async function You() {
             <ActionButton className="link" action={setMailAuto.bind(null, !profile.mailAuto)}>{profile.mailAuto ? "Turn off automatic checks" : "Turn on automatic checks"}</ActionButton>
           </p>
         )}
+        <div className="section row"><Link className="link" href="/privacy">Privacy</Link><DeleteAccount /></div>
       </section>
     </div>
   );

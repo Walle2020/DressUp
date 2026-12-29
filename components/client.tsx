@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { useFormStatus } from "react-dom";
 import { useActionState, useEffect, useRef, useState, useTransition, type ReactNode } from "react";
 import {
-  connectGoogle, importReceiptText, loadSample, saveGarment, saveSettings, setTimezone,
+  connectGoogle, deleteAccount, importReceiptText, loadSample, saveGarment, saveSettings, setTimezone,
   type FormState,
 } from "@/app/actions";
 import { authClient } from "@/lib/auth-client";
@@ -80,6 +80,7 @@ export function SignIn({ google, composio }: { google: boolean; composio: boolea
       {google && <p className="small">{composio
         ? "Signing in shares only your name, email address and picture. You can connect Gmail and Calendar afterwards."
         : "Google will ask to let DressUp read your Gmail and Calendar. It finds clothes in your order emails, using an AI service, and checks for new ones when you visit. It can't send, change or delete anything."}</p>}
+      {google && <p className="small"><Link href="/privacy">How DressUp uses your information</Link></p>}
       {error && <p className="error" role="alert">{error}</p>}
     </div>
   );
@@ -115,6 +116,26 @@ export function SignOut() {
     <button type="button" className="button quiet" onClick={async () => { await authClient.signOut(); window.location.href = "/welcome"; }}>
       Sign out
     </button>
+  );
+}
+
+export function DeleteAccount() {
+  const [error, setError] = useState<string>();
+  const [pending, start] = useTransition();
+  const go = () => {
+    if (!window.confirm("Delete your account, your wardrobe and your connections? This can't be undone.")) return;
+    start(async () => {
+      const problem = await deleteAccount().catch(() => "Your account could not be deleted just now. Try again in a minute.");
+      if (problem) return setError(problem);
+      await authClient.signOut().catch(() => {});
+      window.location.href = "/welcome";
+    });
+  };
+  return (
+    <>
+      <button type="button" className="link" onClick={go} disabled={pending} aria-busy={pending}>Delete account</button>
+      {error && <p className="error" role="alert">{error}</p>}
+    </>
   );
 }
 

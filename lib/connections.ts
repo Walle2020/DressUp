@@ -60,3 +60,13 @@ export async function disconnect(userId: string, app: GoogleApp) {
   if (row?.accountId) await dropAccount(row.accountId);
   await (await getDb()).delete(connection).where(mine(userId, app));
 }
+
+/** Deletes someone and everything they have here. Connections go first, so none is left behind if Composio cannot be reached. */
+export async function deleteUser(userId: string) {
+  const db = await getDb();
+  for (const row of await db.select().from(connection).where(eq(connection.userId, userId))) {
+    if (row.accountId) await dropAccount(row.accountId);
+    if (row.pendingId) await dropAccount(row.pendingId);
+  }
+  await db.delete(schema.user).where(eq(schema.user.id, userId));
+}
