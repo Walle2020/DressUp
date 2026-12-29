@@ -1,6 +1,8 @@
 import "server-only";
 
-export const googleConfigured = Boolean(process.env.GOOGLE_CLIENT_ID && process.env.GOOGLE_CLIENT_SECRET);
+/** Names of the settings Google sign-in still needs. Without both, every Google and Gmail button is hidden. */
+export const missingGoogle = ["GOOGLE_CLIENT_ID", "GOOGLE_CLIENT_SECRET"].filter((name) => !process.env[name]?.trim());
+export const googleConfigured = !missingGoogle.length;
 
 /** What a Vercel deployment still needs before it can start. Local development needs nothing. */
 export function missingSetup(): string[] {

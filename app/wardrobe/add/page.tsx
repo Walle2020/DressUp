@@ -7,7 +7,7 @@ import { requireUser } from "@/lib/auth";
 import { ConnectionResult, ConnectSteps, SignInFirst } from "@/components/connection";
 import { composioConfigured } from "@/lib/composio";
 import { getProfile } from "@/lib/data";
-import { canUseAi, googleConfigured } from "@/lib/env";
+import { canUseAi, googleConfigured, missingGoogle } from "@/lib/env";
 import { googleConnected } from "@/lib/google";
 
 export default async function Add({ searchParams }: { searchParams: Promise<{ google?: string | string[] }> }) {
@@ -26,7 +26,9 @@ export default async function Add({ searchParams }: { searchParams: Promise<{ go
       <ConnectionResult outcome={google} />
       {composio && googleConfigured && !user.isAnonymous && <ConnectSteps gmail={connected} calendar={calendar} returned={google === "connected"} />}
       {googleConfigured && user.isAnonymous && <SignInFirst composio={composio} />}
-      {!ai && !(googleConfigured && user.isAnonymous) && <div className="banner"><p>Reading photos and receipts needs a Google sign-in. Ticking basics and adding by hand both work.</p></div>}
+      {!googleConfigured ? (
+        <div className="banner"><p>Google sign-in is not set up on this site, so Gmail can&apos;t be connected yet. Its owner needs to add {missingGoogle.map((m, i) => <span key={m}>{i > 0 && " and "}<code>{m}</code></span>)} in the Vercel project settings, then redeploy. Ticking basics and adding by hand both work.</p></div>
+      ) : !ai && !user.isAnonymous && <div className="banner"><p>Reading photos and receipts is not available for this account. Ticking basics and adding by hand both work.</p></div>}
       <div className="ways section">
         <section className="way first">
           <h2>Photos of you</h2>
