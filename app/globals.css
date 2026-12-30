@@ -73,7 +73,7 @@ code { font-size: 0.9em; overflow-wrap: anywhere; }
 .example { margin: 0; padding-top: 0.75rem; }
 .brief > p { font-size: 1.06rem; }
 .chips { display: flex; gap: 0.5rem; overflow-x: auto; scrollbar-width: none; margin-inline: calc(-1 * var(--gutter)); padding: 0.4rem var(--gutter); }
-.views { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.25rem 1.25rem; margin-block: 1.5rem 0.4rem; }
+.views { display: flex; overflow-x: auto; scrollbar-width: none; white-space: nowrap; align-items: baseline; gap: 0.25rem 1.25rem; margin-block: 1.5rem 0.4rem; }
 .views span { color: var(--soft); }
 .views a { text-decoration: none; color: var(--soft); padding-block: 0.25rem; border-bottom: 2px solid transparent; }
 .views a[aria-current] { color: var(--ink); font-weight: 600; border-color: var(--ink); }
@@ -128,6 +128,50 @@ code { font-size: 0.9em; overflow-wrap: anywhere; }
 .heading { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: end; gap: 1rem; margin-bottom: 1.25rem; }
 .section { margin-top: clamp(2rem, 5vw, 3.25rem); }
 .section > h2 { margin-bottom: 1rem; }
+/* The wardrobe on a person. Everything on the stage is placed in the drawing's units, 216 by 286. */
+.dresser { display: grid; gap: 1rem; margin-top: 1rem; }
+.stage { position: relative; display: flex; justify-content: center; scroll-margin-top: 4rem; border-radius: 22px; background: radial-gradient(60% 52% at 33% 42%, #fbf9f8, #e8e1e2 100%); overflow: hidden; }
+.body g { cursor: pointer; }
+.unit { position: relative; height: clamp(18.5rem, 47svh, 30rem); aspect-ratio: 216 / 286; }
+.stage .figure { position: absolute; inset: 0; }
+.tones { position: absolute; left: 0.75rem; bottom: 0.75rem; display: flex; flex-direction: column; }
+.tones button { width: 1.6rem; height: 1.6rem; padding: 0; border: 0.3rem solid transparent; background-clip: padding-box !important; border-radius: 50%; cursor: pointer; }
+.tones button[aria-pressed="true"] { box-shadow: inset 0 0 0 1.5px var(--ink); }
+.part { cursor: pointer; transition: transform 0.55s cubic-bezier(0.3, 0.9, 0.3, 1), opacity 0.4s; transform-box: fill-box; transform-origin: 50% 20%; animation: put-on 0.45s cubic-bezier(0.2, 1.2, 0.4, 1) backwards; }
+.part[data-off] { transform: translate(-46px, 6px) rotate(-14deg); opacity: 0; pointer-events: none; }
+.stage:not([data-settled]) .part { animation-duration: 0.6s; }
+.stage:not([data-settled]) .part[data-slot="bottom"], .stage:not([data-settled]) .part[data-slot="dress"] { animation-delay: 0.1s; }
+.stage:not([data-settled]) .part[data-slot="top"] { animation-delay: 0.3s; }
+.stage:not([data-settled]) .part[data-slot="layer"] { animation-delay: 0.55s; }
+.stage:not([data-settled]) .part[data-slot="outer"] { animation-delay: 0.8s; }
+.stage:not([data-settled]) .part[data-slot="shoes"] { animation-delay: 1.05s; }
+@keyframes put-on { from { opacity: 0; transform: translateY(-12px) scale(1.05); } }
+@media (hover: hover) { .part:not([data-active]):hover { filter: brightness(1.12); } }
+.lines { fill: none; stroke: #000; stroke-opacity: 0.35; stroke-width: 0.5; }
+.zones button { position: absolute; left: calc((132 + 6) / 216 * 100%); top: calc((var(--at) + 36) / 286 * 100%); transform: translateY(-50%); font: inherit; font-weight: 500; font-size: clamp(0.92rem, 2.6vw, 1.1rem); line-height: 1.15; min-height: 1.95rem; padding: 0.25rem 0.8rem; border: 0; border-radius: 99px; background: none; color: inherit; cursor: pointer; white-space: nowrap; transition: background 0.2s, color 0.2s; }
+@media (max-width: 23rem) { .zones button { font-size: 0.85rem; padding-inline: 0.55rem; } }
+.zones small { font-weight: 400; opacity: 0.65; }
+.zones button:hover { background: rgb(0 0 0 / 0.07); }
+.zones button[aria-pressed="true"] { background: var(--wine); color: #fff; }
+.rack { min-width: 0; }
+.rack .heading { margin: 0; align-items: center; flex-wrap: nowrap; }
+.rack .button { min-height: 2.5rem; padding-block: 0.4rem; flex: none; }
+.rack .chips { margin-block: 0.6rem 0; }
+.rack > ul { display: flex; gap: 0.75rem; overflow-x: auto; scroll-snap-type: x proximity; scroll-padding-inline: var(--gutter); margin: 0.75rem calc(-1 * var(--gutter)) 0; padding: 0.25rem var(--gutter) 0.75rem; scrollbar-width: none; }
+.rack > ul::-webkit-scrollbar { display: none; }
+.rack li { flex: 0 0 6.75rem; scroll-snap-align: start; animation: arrive 0.4s ease-out backwards; }
+.rack li:nth-child(2) { animation-delay: 0.04s; } .rack li:nth-child(3) { animation-delay: 0.08s; } .rack li:nth-child(n + 4) { animation-delay: 0.12s; }
+.rack .tile { width: 100%; font: inherit; color: inherit; text-align: left; background: none; border: 0; padding: 0; cursor: pointer; }
+.rack .tile[aria-pressed="true"] .art { box-shadow: 0 0 0 2px var(--ground), 0 0 0 4px var(--wine); }
+.rack li > small { display: block; color: var(--soft); line-height: 1.4; }
+.rack li > small a { display: inline-block; padding-block: 0.3rem; }
+@media (min-width: 56rem) {
+  .dresser { grid-template-columns: minmax(0, min(46%, calc((100svh - 17.5rem) * 216 / 286))) minmax(0, 1fr); gap: clamp(2rem, 4vw, 3.5rem); align-items: start; }
+  .stage { position: sticky; top: 4.75rem; }
+  .unit { height: auto; width: 100%; }
+  .rack .chips { flex-wrap: wrap; margin-inline: 0; padding-inline: 0; }
+  .rack > ul { display: grid; grid-template-columns: repeat(auto-fill, minmax(8.5rem, 1fr)); gap: 1.25rem 0.75rem; margin-inline: 0; padding-inline: 0.25rem; overflow: visible; }
+}
 .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(9.5rem, 44%), 1fr)); gap: 1.5rem 0.75rem; }
 .tile { display: block; text-decoration: none; min-width: 0; }
 .tile .art { display: block; background: var(--tile); border-radius: var(--radius); aspect-ratio: 4 / 5; padding: 13%; overflow: hidden; transition: background 0.2s; }

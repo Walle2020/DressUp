@@ -15,7 +15,7 @@ vi.mock("ai", () => ({ generateText: h.ask, Output: { object: (x: unknown) => x 
 
 import { understand } from "../understand";
 import { choose } from "./choose";
-import { rankOutfits, shortlistOutfits, suggest } from "./engine";
+import { likeness, rankOutfits, shortlistOutfits, suggest, TOO_ALIKE } from "./engine";
 import { isSportShoe } from "./sense";
 
 const g = (id: string, name: string, kind: Kind, color: Color = "navy", over: Partial<Garment> = {}): Garment => ({
@@ -72,16 +72,27 @@ describe("a second opinion", () => {
   const codes = () => Object.fromEntries([...String(h.ask.mock.lastCall![0].prompt).matchAll(/^(P\d+): ([^;\n]+)/gm)].map(([, c, n]) => [n, c]));
 
   it("offers what Claude picks, and does not ask again for the same day", async () => {
-    h.ask.mockResolvedValue({ output: { neverWear: [], best: [{ outfit: 3, why: "Because." }, { outfit: 3, why: "Twice." }, { outfit: 1, why: "Also." }, { outfit: 99, why: "Made up." }] } });
     const list = shortlistOutfits(rankOutfits(wardrobe, cold));
+    const other = list.findIndex((o) => likeness(list[2], o) === 0);
+    expect(other).toBeGreaterThan(-1);
+    h.ask.mockResolvedValue({ output: { neverWear: [], best: [{ outfit: 3, why: "Because." }, { outfit: 3, why: "Twice." }, { outfit: other + 1, why: "Also." }, { outfit: 99, why: "Made up." }] } });
     const first = await choose("ana", wardrobe, cold, [], day);
-    expect(first.map((o) => o.pieces.map((p) => p.id))).toEqual([list[2], list[0]].map((o) => o.pieces.map((p) => p.id)));
+    expect(first.map((o) => o.pieces.map((p) => p.id))).toEqual([list[2], list[other]].map((o) => o.pieces.map((p) => p.id)));
     expect(first[0].why).toBe("Because.");
     const again = await choose("ana", wardrobe, { ...cold, tempC: 11.4 }, [], day);
     expect(again.map((o) => o.pieces.map((p) => p.id))).toEqual(first.map((o) => o.pieces.map((p) => p.id)));
     expect(h.ask).toHaveBeenCalledTimes(1);
     await choose("ana", wardrobe, cold, [], { ...day, verdicts: 1 });
     expect(h.ask).toHaveBeenCalledTimes(2);
+  });
+
+  it("does not offer the same look twice, even when Claude approves both", async () => {
+    const list = shortlistOutfits(rankOutfits(wardrobe, cold));
+    const same = list.findIndex((o, i) => i > 0 && likeness(list[0], o) > TOO_ALIKE);
+    h.ask.mockResolvedValue({ output: { neverWear: [], best: [{ outfit: 1, why: "One." }, { outfit: same + 1, why: "Nearly the same." }] } });
+    const [a, b] = await choose("ana", wardrobe, cold, [], day);
+    expect(a.why).toBe("One.");
+    expect(likeness(a, b)).toBeLessThanOrEqual(TOO_ALIKE);
   });
 
   it("goes without the only shoes when they are ruled out", async () => {

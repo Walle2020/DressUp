@@ -144,7 +144,7 @@ export function GarmentDefs() {
   return (
     <svg width="0" height="0" aria-hidden="true" style={{ position: "absolute" }}>
       <defs>
-        {([["light", "rgb(255 255 255 / 0.45)"], ["dark", "rgb(20 30 60 / 0.38)"]] as const).map(([tone, ink]) => (
+        {([["light", "rgb(255 255 255 / 0.45)"], ["dark", "rgb(34 30 32 / 0.38)"]] as const).map(([tone, ink]) => (
           <g key={tone}>
             <pattern id={`p-striped-${tone}`} width="10" height="7" patternUnits="userSpaceOnUse"><path d="M0 1.5 H10" stroke={ink} strokeWidth="2.2" /></pattern>
             <pattern id={`p-checked-${tone}`} width="13" height="13" patternUnits="userSpaceOnUse"><path d="M0 3 H13 M3 0 V13" stroke={ink} strokeWidth="4" opacity="0.6" /><path d="M0 9 H13 M9 0 V13" stroke={ink} strokeWidth="0.8" /></pattern>
@@ -163,8 +163,11 @@ export function GarmentDefs() {
         <clipPath id="worn-open"><path d="M-5 0 H36 C40 30 43 60 40 125 H-5 Z M105 0 H64 C60 30 57 60 60 125 H105 Z" /></clipPath>
         <clipPath id="worn-neck"><path d="M30 0 H70 V60 H30 Z" /></clipPath>
         <clipPath id="worn-under"><path d="M27 0 H73 V97 H28 Z" /></clipPath>
-        <clipPath id="worn-below"><path d="M44 0 H86 V99 H140 V240 H-10 V99 H44 Z" /></clipPath>
+        <clipPath id="worn-below"><path d="M44 0 H86 V95 H140 V240 H-10 V95 H44 Z" /></clipPath>
         <linearGradient id="shoe-light"><stop offset="0" stopColor="#000" stopOpacity="0.3" /><stop offset="0.35" stopColor="#fff" stopOpacity="0.22" /><stop offset="0.6" stopColor="#fff" stopOpacity="0" /><stop offset="1" stopColor="#000" stopOpacity="0.34" /></linearGradient>
+        <linearGradient id="skin"><stop offset="0" stopColor="#000" stopOpacity="0.2" /><stop offset="0.32" stopColor="#fff" stopOpacity="0.14" /><stop offset="0.62" stopColor="#000" stopOpacity="0.02" /><stop offset="1" stopColor="#000" stopOpacity="0.26" /></linearGradient>
+        <linearGradient id="hair" x2="0.4" y2="1"><stop offset="0" stopColor="#5a4038" /><stop offset="1" stopColor="#2c1d1a" /></linearGradient>
+        <radialGradient id="floor"><stop offset="0" stopColor="#1c0d16" stopOpacity="0.4" /><stop offset="1" stopColor="#1c0d16" stopOpacity="0" /></radialGradient>
         <clipPath id="worn-tucked"><path d="M-5 0 H105 V93 H74 V90 H26 V93 H-5 Z" /></clipPath>
       </defs>
     </svg>

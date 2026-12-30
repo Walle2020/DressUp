@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { SAMPLE } from "@/lib/sample";
-import { KINDS, slotOf, type Piece } from "@/lib/wardrobe";
+import { KINDS, slotOf, type Color, type Kind, type Piece } from "@/lib/wardrobe";
 import { headline, takeAlong } from "./brief";
-import { explain, GOOD_ENOUGH, rankOutfits, suggest, targetWarmth } from "./engine";
+import { explain, GOOD_ENOUGH, likeness, rankOutfits, suggest, targetWarmth, TOO_ALIKE } from "./engine";
 import { findGaps, taste } from "./gaps";
 import { learn, type Turned } from "./learn";
 import { occasionFor } from "./occasion";
@@ -170,6 +170,24 @@ describe("the second outfit", () => {
       for (const formality of [2, 3]) {
         const [a, b] = suggest(wardrobe, { tempC, rain: false, formality });
         expect(visible(a)).not.toBe(visible(b));
+      }
+  });
+
+  it("changes the coat too, because the outermost piece is most of what anyone sees", () => {
+    const make = (id: string, kind: Kind, color: Color, pattern?: Piece["pattern"]): Piece =>
+      ({ id, name: id, kind, color, pattern, warmth: KINDS[kind].warmth, formality: KINDS[kind].formality, waterproof: false });
+    const closet = [
+      make("plaid jacket", "jacket", "grey", "checked"), make("wool coat", "coat", "navy"),
+      make("cream quarter-zip", "sweater", "cream"), make("charcoal quarter-zip", "sweater", "grey"), make("navy sweater", "sweater", "navy"),
+      make("blue shirt", "shirt", "blue"), make("white shirt", "shirt", "white"), make("grey T-shirt", "tshirt", "grey"),
+      make("charcoal trousers", "trousers", "grey"), make("cream chinos", "trousers", "cream"),
+    ];
+    for (const tempC of [0, 5, 10])
+      for (const formality of [2, 3]) {
+        const [a, b] = suggest(closet, { tempC, rain: false, formality });
+        expect(likeness(a, b), `${tempC} degrees`).toBeLessThanOrEqual(TOO_ALIKE);
+        const outer = (o: typeof a) => o.pieces.find((p) => slotOf(p) === "outer")?.id;
+        expect(outer(a)).not.toBe(outer(b));
       }
   });
 });

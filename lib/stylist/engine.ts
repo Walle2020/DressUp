@@ -180,45 +180,68 @@ export const GOOD_ENOUGH = 5;
 
 const mainPieces = (o: Outfit) => o.pieces.filter((p) => ["top", "dress"].includes(slotOf(p))).map((p) => p.id);
 
-/** How much it dulls a second option to reuse a piece. A sweater hides the shirt under it, so it counts most. */
-const SHARED: Partial<Record<Slot, number>> = { layer: 2.6, bottom: 1, shoes: 0.4, outer: 0.3 };
+/** How much of an outfit's look each piece makes up. A coat hides most of what is under it. */
+function visible(o: Outfit): Map<Slot, number> {
+  const has = (slot: Slot) => o.pieces.some((p) => slotOf(p) === slot);
+  return new Map(o.pieces.map((p) => {
+    const slot = slotOf(p);
+    const share = slot === "outer" ? 4 : slot === "layer" ? (has("outer") ? 1.5 : 4) : slot === "top" ? (has("layer") ? 0.4 : has("outer") ? 1.5 : 4) : slot === "dress" ? 5 : slot === "bottom" ? 3 : 0.6;
+    return [slot, share];
+  }));
+}
 
-/** The best outfit, then the best one that is clearly different from those already chosen. */
-export function suggest(wardrobe: Piece[], ctx: DayContext, history: WearRecord[] = [], count = 2): Outfit[] {
-  const ranked = rankOutfits(wardrobe, ctx, history);
-  const chosen: Outfit[] = [];
-  while (chosen.length < count) {
-    const usedMain = new Set(chosen.flatMap(mainPieces));
-    const used = new Set(chosen.flatMap((o) => o.pieces.map((p) => p.id)));
-    let best: Outfit | undefined;
-    let bestValue = -Infinity;
-    for (const o of ranked) {
-      if (mainPieces(o).some((id) => usedMain.has(id))) continue;
-      const value = o.score - o.pieces.reduce((sum, p) => sum + (used.has(p.id) ? (SHARED[slotOf(p)] ?? 0) : 0), 0);
-      if (value > bestValue) [best, bestValue] = [o, value];
-    }
-    if (!best) break;
-    chosen.push(best);
+/** How alike two outfits look to someone across the room, from 0 to 1. */
+export function likeness(a: Outfit, b: Outfit): number {
+  const [va, vb] = [visible(a), visible(b)];
+  let same = 0;
+  for (const p of a.pieces) {
+    const slot = slotOf(p);
+    const q = b.pieces.find((x) => slotOf(x) === slot);
+    if (!q) continue;
+    // Two grey sweaters are different garments, but nearly the same outfit.
+    const match = p.id === q.id ? 1 : p.kind === q.kind && p.color === q.color ? 0.7 : 0;
+    same += match * Math.min(va.get(slot)!, vb.get(slot)!);
   }
-  return chosen;
+  const total = (v: Map<Slot, number>) => [...v.values()].reduce((x, y) => x + y, 0);
+  return same / Math.max(1, Math.min(total(va), total(vb)));
+}
+
+/** Above this, two outfits are the same idea twice. */
+export const TOO_ALIKE = 0.3;
+/** What looking the same costs, in points of score. A wholly repeated look is never worth offering. */
+const DULL = 12;
+
+const repeatsMain = (a: Outfit, b: Outfit) => mainPieces(a).some((id) => mainPieces(b).includes(id));
+
+/** The best of these that looks clearly different from `first`, which matters more than a small gain in score. */
+export function contrast<T extends Outfit>(first: Outfit, others: T[]): T | undefined {
+  let best: T | undefined;
+  let bestValue = -Infinity;
+  for (const o of others) {
+    if (repeatsMain(first, o)) continue;
+    const value = o.score - likeness(first, o) * DULL;
+    if (value > bestValue) [best, bestValue] = [o, value];
+  }
+  return best;
+}
+
+/** The best outfit, then the best one that is clearly different from it. */
+export function suggest(wardrobe: Piece[], ctx: DayContext, history: WearRecord[] = []): Outfit[] {
+  const ranked = rankOutfits(wardrobe, ctx, history);
+  const second = ranked.length ? contrast(ranked[0], ranked) : undefined;
+  return second ? [ranked[0], second] : ranked.slice(0, 1);
 }
 
 /** A varied shortlist for a second opinion: good outfits first, without many near-copies. */
 export function shortlistOutfits(ranked: Outfit[], count = 12): Outfit[] {
+  const pool = ranked.map((o) => ({ o, dull: 0 }));
   const chosen: Outfit[] = [];
-  const uses = new Map<string, number>();
-  const pool = ranked.slice(0, 1500);
-  while (chosen.length < count) {
-    let best: Outfit | undefined;
-    let bestValue = -Infinity;
-    for (const o of pool) {
-      if (chosen.includes(o)) continue;
-      const value = o.score - o.pieces.reduce((sum, p) => sum + (uses.get(p.id) ?? 0) * (["top", "dress"].includes(slotOf(p)) ? 1.6 : (SHARED[slotOf(p)] ?? 0) * 0.5), 0);
-      if (value > bestValue) [best, bestValue] = [o, value];
-    }
-    if (!best) break;
-    chosen.push(best);
-    for (const p of best.pieces) uses.set(p.id, (uses.get(p.id) ?? 0) + 1);
+  while (chosen.length < count && pool.length) {
+    let at = 0;
+    pool.forEach(({ o, dull }, i) => { if (o.score - dull > pool[at].o.score - pool[at].dull) at = i; });
+    const [{ o }] = pool.splice(at, 1);
+    chosen.push(o);
+    for (const rest of pool) rest.dull = Math.max(rest.dull, likeness(o, rest.o) * 6 + (repeatsMain(o, rest.o) ? 1 : 0));
   }
   return chosen;
 }

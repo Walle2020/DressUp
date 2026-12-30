@@ -1,9 +1,13 @@
 import Link from "next/link";
 import { clearSample } from "../actions";
 import { ActionButton } from "@/components/client";
+import { Dresser } from "@/components/dresser";
 import { GarmentArt } from "@/components/garment-art";
 import { requireUser } from "@/lib/auth";
-import { getGarments, getWears } from "@/lib/data";
+import { getGarments, getProfile, getWears } from "@/lib/data";
+import { today } from "@/lib/dates";
+import { suggest } from "@/lib/stylist/engine";
+import { canTryOn } from "@/lib/zones";
 import { bucketsOf, isView, VIEWS, type View } from "@/lib/buckets";
 import { slotOf, type Slot } from "@/lib/wardrobe";
 
@@ -19,15 +23,21 @@ function thin(count: (s: Slot) => number): string | null {
 
 export default async function Wardrobe({ searchParams }: { searchParams: Promise<{ by?: string | string[] }> }) {
   const user = await requireUser();
-  const [garments, wears, query] = await Promise.all([getGarments(user.id), getWears(user.id, "2000-01-01"), searchParams]);
+  const [garments, wears, profile, query] = await Promise.all([getGarments(user.id), getWears(user.id, "2000-01-01"), getProfile(user.id), searchParams]);
   const waiting = garments.filter((g) => g.status === "review").length;
   const owned = garments.filter((g) => g.status === "owned");
   const count = (slot: Slot) => owned.filter((g) => g.everyday && slotOf(g) === slot).length;
-  const by = isView(query.by) ? query.by : "type";
-  const sections = bucketsOf(owned, by);
+  const day = today(profile.timezone);
+  const wearable = owned.filter(canTryOn);
+  // The figure needs something to wear. Without that, or when asked, it is a list.
+  const by = isView(query.by) ? query.by : wearable.length ? null : "type";
+  const sections = by ? bucketsOf(owned, by) : [];
   const missing = owned.length > 0 ? thin(count) : null;
   const times = new Map<string, number>();
   for (const w of wears) for (const id of w.garmentIds) times.set(id, (times.get(id) ?? 0) + 1);
+
+  // What was chosen for today, or an outfit for a cold day, which has the most layers to show.
+  const dressed = wears.find((w) => w.day === day)?.garmentIds ?? suggest(wearable, { tempC: 5, rain: false, formality: 3 })[0]?.pieces.map((p) => p.id) ?? [];
 
   return (
     <div className="wide page">
@@ -49,10 +59,13 @@ export default async function Wardrobe({ searchParams }: { searchParams: Promise
 
       {owned.length > 0 && (
         <nav className="views" aria-label="Sort by">
-          <span>{owned.length} {owned.length === 1 ? "piece" : "pieces"} by</span>
-          {(Object.keys(VIEWS) as View[]).map((v) => <Link key={v} href={v === "type" ? "/wardrobe" : `/wardrobe?by=${v}`} scroll={false} aria-current={v === by ? "true" : undefined}>{VIEWS[v]}</Link>)}
+          <span>{owned.length} {owned.length === 1 ? "piece" : "pieces"}</span>
+          {wearable.length > 0 && <Link href="/wardrobe" scroll={false} aria-current={!by ? "true" : undefined}>On a person</Link>}
+          {(Object.keys(VIEWS) as View[]).map((v) => <Link key={v} href={`/wardrobe?by=${v}`} scroll={false} aria-current={v === by ? "true" : undefined}>{VIEWS[v]}</Link>)}
         </nav>
       )}
+
+      {!by && <Dresser garments={owned} dressed={dressed} day={day} times={Object.fromEntries(times)} longHair={profile.shopFor === "women"} />}
 
       {sections.map(({ key, title, items }) => (
         <section key={key} className="section">

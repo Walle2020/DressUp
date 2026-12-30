@@ -8,7 +8,7 @@ import type { Garment } from "../db/schema";
 import { TEXT_MODEL } from "../extract";
 import { useQuota } from "../quota";
 import { FORMALITY_LABELS, KINDS } from "../wardrobe";
-import { rankOutfits, scoreOutfit, shortlistOutfits, suggest, type DayContext, type Outfit, type WearRecord } from "./engine";
+import { contrast, likeness, rankOutfits, scoreOutfit, shortlistOutfits, suggest, TOO_ALIKE, type DayContext, type Outfit, type WearRecord } from "./engine";
 
 const { pick } = schema;
 
@@ -20,7 +20,7 @@ const answer = z.object({
   best: z.array(z.object({
     outfit: z.number(),
     why: z.string().describe("One short plain sentence to the wearer on why these pieces work together. Name the pieces. No praise, no weather, no exclamation mark"),
-  })).describe("The best outfit, then a clearly different one. Leave out any outfit a well-dressed friend would talk them out of"),
+  })).describe("Up to six outfits you would approve, best first, as unlike each other as you can. Leave out any outfit a well-dressed friend would talk them out of"),
 });
 
 async function ask(outfits: Outfit[], garments: Map<string, Garment>, ctx: DayContext, plan: string) {
@@ -55,7 +55,7 @@ export async function choose(userId: string, garments: Garment[], ctx: DayContex
   const db = await getDb();
   const facts = garments.map((g) => [g.id, g.kind, g.color, g.formality, g.warmth, g.everyday, g.pattern, g.waterproof]).sort();
   // Small changes in the forecast should not swap the outfit someone has already seen.
-  const situation = createHash("sha256").update(JSON.stringify([plan, ctx.rain, ctx.snow ?? false, Math.round(ctx.tempC / 4), Math.round(ctx.formality * 2), verdicts, facts])).digest("hex").slice(0, 32);
+  const situation = createHash("sha256").update(JSON.stringify(["2", plan, ctx.rain, ctx.snow ?? false, Math.round(ctx.tempC / 4), Math.round(ctx.formality * 2), verdicts, facts])).digest("hex").slice(0, 32);
   const [saved] = await db.select().from(pick).where(and(eq(pick.userId, userId), eq(pick.day, day)));
   const byId = new Map(garments.map((g) => [g.id, g]));
   if (saved?.situation === situation) {
@@ -77,8 +77,15 @@ export async function choose(userId: string, garments: Garment[], ctx: DayContex
         if (never.size) continue;
         break;
       }
-      const two = best.slice(0, 2);
-      const outfits = two.map((o) => ({ ids: o.pieces.map((p) => p.id), why: o.why }));
+      const [first, ...rest] = best;
+      let second: Chosen | undefined = contrast(first, rest);
+      // Nothing approved looks different enough, so look further afield.
+      if (!second || likeness(first, second) > TOO_ALIKE) {
+        const wider = contrast(first, rankOutfits(wardrobe, ctx, history));
+        if (wider && (!second || likeness(first, wider) < likeness(first, second))) second = wider;
+      }
+      const two = second ? [first, second] : [first];
+      const outfits = two.map((o) => ({ ids: o.pieces.map((p) => p.id), why: o.why ?? "" }));
       await db.insert(pick).values({ userId, day, situation, outfits })
         .onConflictDoUpdate({ target: [pick.userId, pick.day], set: { situation, outfits } });
       return two;
