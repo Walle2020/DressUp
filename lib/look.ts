@@ -1,11 +1,12 @@
 import "server-only";
 import { createHash } from "node:crypto";
-import { APICallError, generateText } from "ai";
+import { generateText } from "ai";
 import { and, eq, inArray, isNotNull, isNull, lt } from "drizzle-orm";
 import sharp from "sharp";
 import { getDb, schema } from "./db";
 import type { Garment, Profile } from "./db/schema";
 import { fetchPicture } from "./fetch-picture";
+import { refusal } from "./gateway";
 import { giveBack, OVER, useQuota } from "./quota";
 import { COLORS, KINDS, slotOf, type Slot } from "./wardrobe";
 
@@ -78,15 +79,6 @@ async function make(pieces: Garment[], wearer: Wearer): Promise<string> {
 }
 
 export type LookResult = { url: string } | { waiting: true } | { error: string };
-
-/** What went wrong at the gateway, found on the error itself or on what caused it. */
-function refusal(error: unknown): number | undefined {
-  for (let e = error, i = 0; e && i < 4; e = (e as Error).cause, i++) {
-    if (APICallError.isInstance(e)) return e.statusCode;
-    const { statusCode } = e as { statusCode?: unknown };
-    if (typeof statusCode === "number") return statusCode;
-  }
-}
 
 /** Pictures someone's own clothes being worn together, once per combination. */
 export async function pictureOutfit(userId: string, wearer: Wearer, ids: string[]): Promise<LookResult> {

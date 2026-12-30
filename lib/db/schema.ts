@@ -142,6 +142,10 @@ export const garment = pgTable("garment", {
   imageUrl: text("image_url"),
   /** The garment alone, cut from `imageUrl` when that is the owner's own photo. Null until tried, empty when it did not come out well. */
   cutout: text("cutout"),
+  /** A realistic picture made by AI, for clothes that would otherwise be a drawing (`lib/studio.ts`). Null until made, empty when the owner prefers the drawing. */
+  picture: text(),
+  pictureTries: integer("picture_tries").notNull().default(0),
+  pictureAt: timestamp("picture_at", { withTimezone: true }),
   source: text().$type<"gmail" | "receipt" | "photo" | "manual" | "sample">().notNull(),
   // Imports arrive as "review": an order can be a gift or a return, so the owner confirms each one.
   // "returned" is a return whose purchase has not been read yet. It is never shown.

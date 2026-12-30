@@ -2,15 +2,28 @@ import { and, eq, like } from "drizzle-orm";
 import sharp from "sharp";
 import { currentUser } from "@/lib/auth";
 import { getDb, schema } from "@/lib/db";
+import { canPicture } from "@/lib/env";
+import { pictureGarment, type StudioResult } from "@/lib/studio";
 
 const { garment } = schema;
 
-/** Serves a garment's own photo, or the garment cut out of it, to its owner and to nobody else. */
+/** Making a picture takes a while. */
+export const maxDuration = 60;
+
+/** Makes the realistic picture of a garment. */
+export async function POST(_: Request, { params }: RouteContext<"/api/picture/[id]">) {
+  const user = await currentUser();
+  if (!user || !canPicture(user)) return Response.json({ error: "Sign in to have pictures made.", stop: true } satisfies StudioResult, { status: 403 });
+  return Response.json(await pictureGarment(user.id, (await params).id));
+}
+
+/** Serves a garment's own photo, the garment cut out of it, or the picture made of it, to its owner and to nobody else. */
 export async function GET(request: Request, { params }: RouteContext<"/api/picture/[id]">) {
   const user = await currentUser();
   if (!user) return new Response(null, { status: 401 });
   const { id } = await params;
-  const wanted = new URL(request.url).searchParams.has("cut") ? garment.cutout : garment.imageUrl;
+  const query = new URL(request.url).searchParams;
+  const wanted = query.has("made") ? garment.picture : query.has("cut") ? garment.cutout : garment.imageUrl;
   const [row] = await (await getDb()).select({ image: wanted }).from(garment).where(and(eq(garment.id, id), eq(garment.userId, user.id)));
   const [, type, data] = row?.image?.match(/^data:(image\/(?:jpeg|webp));base64,(.+)$/) ?? [];
   if (!data) return new Response(null, { status: 404 });

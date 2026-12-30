@@ -11,12 +11,16 @@ const MODEL = "https://storage.googleapis.com/mediapipe-models/image_segmenter/s
 const [SKIN, CLOTHES] = [2, 4]; // Its groups are background, hair, body, face, clothes and other.
 const queue: Uncut[] = [];
 const seen = new Set<string>();
+/** Photos this device could not work on. */
+export const uncuttable = new Set<string>();
 let busy = false;
 /** How many are left, for whichever page is showing. */
 let left = 0;
 const listeners = new Set<() => void>();
 const tell = (n: number) => { left = n; listeners.forEach((l) => l()); };
 const subscribe = (l: () => void) => { listeners.add(l); return () => { listeners.delete(l); }; };
+
+export const useCutting = () => useSyncExternalStore(subscribe, () => left, () => 0) > 0;
 
 async function loadSegmenter() {
   const { ImageSegmenter } = await import("@mediapipe/tasks-vision");
@@ -51,7 +55,7 @@ async function cut(segmenter: Awaited<ReturnType<typeof loadSegmenter>>, { src, 
   return new Promise((resolve) => canvas.toBlob(resolve, "image/png"));
 }
 
-/** Works through the queue whichever page is open, and returns how many came out well. */
+/** Works through the queue whichever page is open, and returns how many were settled either way. */
 async function work(): Promise<number> {
   let saved = 0;
   const segmenter = await loadSegmenter();
@@ -59,9 +63,10 @@ async function work(): Promise<number> {
     tell(queue.length + 1);
     // One picture that will not open must not stop the rest.
     const picture = await cut(segmenter, item).catch(() => undefined);
-    if (picture === undefined) continue;
+    if (picture === undefined) { uncuttable.add(item.id); continue; }
     const reply = await fetch(item.src, { method: "PUT", body: picture ?? "" }).catch(() => null);
-    if (reply?.ok && picture) saved++;
+    if (reply?.ok) saved++;
+    else uncuttable.add(item.id);
     await new Promise((next) => setTimeout(next, 30)); // Lets the page answer a tap in between.
   }
   segmenter.close();
@@ -79,7 +84,10 @@ export function Cutouts({ items, quiet }: { items: Uncut[]; quiet?: boolean }) {
     tell(queue.length);
     work()
       .then((saved) => { if (saved) router.refresh(); })
-      .catch((error) => console.warn("Pictures could not be cut out on this device", error))
+      .catch((error) => {
+        for (const item of items) uncuttable.add(item.id);
+        console.warn("Pictures could not be cut out on this device", error);
+      })
       .finally(() => { busy = false; queue.length = 0; tell(0); });
   }, [items, router]);
   if (quiet || !waiting) return null;

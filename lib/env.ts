@@ -28,5 +28,8 @@ export function canUseAi(user: { emailVerified: boolean; isAnonymous?: boolean |
   return !user.isAnonymous && user.emailVerified;
 }
 
+/** Whether pictures of clothes can be made: they only come through Vercel AI Gateway. */
+export const canPicture = (user: Parameters<typeof canUseAi>[0]) => Boolean(process.env.VERCEL || process.env.AI_GATEWAY_API_KEY) && canUseAi(user);
+
 /** Realistic pictures of outfits are paid for one by one, so they stay off unless asked for. The drawings are free. */
 export const picturesOn = () => process.env.REALISTIC_PICTURES === "true";

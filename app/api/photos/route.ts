@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { and, eq, sql } from "drizzle-orm";
 import { currentUser } from "@/lib/auth";
-import { getGarments } from "@/lib/data";
+import { getGarments, withoutPicture } from "@/lib/data";
 import { getDb, schema } from "@/lib/db";
 import { canUseAi } from "@/lib/env";
 import { extractFromPhotos } from "@/lib/extract";
@@ -37,7 +37,7 @@ export async function POST(request: Request) {
     await db.transaction(async (tx) => {
       // Batches are read side by side but saved one at a time, so each sees what the last one added.
       await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${`photos:${user.id}`}))`);
-      const now = (await tx.select().from(garment).where(eq(garment.userId, user.id))).filter((g) => g.source !== "sample" && g.status !== "returned");
+      const now = (await tx.select(withoutPicture).from(garment).where(eq(garment.userId, user.id))).filter((g) => g.source !== "sample" && g.status !== "returned");
       for (const { photo, box, timesSeen, ...item } of items) {
         const match = alreadyHave(item, now, knew);
         if (match) {

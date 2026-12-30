@@ -1,4 +1,5 @@
 import { Cutouts } from "@/components/cutouts";
+import { Studio } from "@/components/studio";
 import Link from "next/link";
 import { after } from "next/server";
 import { acceptNew, clearSample } from "../actions";
@@ -9,7 +10,8 @@ import { Turn } from "@/components/turn";
 import { GarmentArt } from "@/components/garment-art";
 import { requireUser } from "@/lib/auth";
 import { matchShades } from "@/lib/shade";
-import { getGarments, getProfile, getWears, uncut } from "@/lib/data";
+import { getGarments, getProfile, getWears, uncut, unpictured } from "@/lib/data";
+import { canPicture } from "@/lib/env";
 import { today } from "@/lib/dates";
 import { aboutClothes, aboutOutfit, rotate } from "@/lib/stylist/remarks";
 import { looks } from "@/lib/stylist/ideas";
@@ -62,6 +64,7 @@ export default async function Wardrobe({ searchParams }: { searchParams: Promise
     <div className="wide page">
       <Turn page="wardrobe" turn={turn} />
       <Cutouts items={uncut(garments)} />
+      {canPicture(user) && <Studio items={unpictured(garments)} />}
       <div className="heading">
         <h1>Your wardrobe</h1>
         {remarks.length > 0 && <Hue lines={remarks} />}
