@@ -32,7 +32,7 @@ export default async function Review() {
               <label className="tile pick">
                 <input type="hidden" name="shown" value={g.id} />
                 <input type="checkbox" name="keep" value={g.id} defaultChecked={!g.returnedOn} />
-                <span className="art"><GarmentArt {...g} name="" /></span>
+                <span className="art"><GarmentArt {...g} decorative /></span>
                 <strong>{g.name}</strong>
                 <small>{[g.brand, g.purchasedOn && `bought ${on(g.purchasedOn)}`, g.seen > 1 && `in ${g.seen} photos`].filter(Boolean).join(", ")}</small>
                 {g.returnedOn && <small className="warn">Return email on {on(g.returnedOn)}</small>}

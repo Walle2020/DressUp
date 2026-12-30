@@ -17,7 +17,7 @@ export function Rail() {
             <svg className="hanger" viewBox="0 0 100 60">
               <path d={clipped ? "M50 40 V24 C50 17 58 17 58 10 A8 8 0 0 0 42 10 M26 40 H74 M30 40 V52 M70 40 V52" : "M50 38 V24 C50 17 58 17 58 10 A8 8 0 0 0 42 10 M20 56 C34 44 42 40 50 38 C58 40 66 44 80 56"} />
             </svg>
-            <GarmentArt {...s} name="" />
+            <GarmentArt {...s} decorative />
           </li>
         );
       })}

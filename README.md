@@ -75,7 +75,8 @@ A new person goes through four steps, in order: the landing page (`app/welcome`)
 
 The garment drawings are flat outlines with folds and weave laid over them. After changing an outline in `components/garment-art.tsx`, run `python3 scripts/cloth.py`.
 
-- **AI reads, rules decide.** A model turns receipts and photos into structured garments (`lib/extract.ts`). Choosing outfits is ordinary code (`lib/stylist/engine.ts`): fast, free, testable and able to explain itself.
+- **Rules propose, AI checks.** A model turns receipts and photos into structured garments (`lib/extract.ts`). Ordinary code scores every outfit for the weather, the occasion and recent wear (`lib/stylist/engine.ts`), then a small model rejects what no one would wear and picks two (`lib/stylist/choose.ts`). That is one request per person per day, kept until the day changes. Without AI, the rules decide alone.
+- **Pictures.** An outfit is drawn as worn from the garments' own shades (`components/figure.tsx`). A garment whose picture is missing or no longer loads gets a drawing instead (`components/photo.tsx`).
 - **Outfits** are scored on warmth against the feels-like temperature, dress level, rain, snow, colour, pattern, and how recently you wore each piece. Weekends are more casual, and meeting titles such as "client" or "interview" raise the dress level (`lib/stylist/occasion.ts`). Calendar entries are never sent to the model or stored.
 - **It learns from "Not for me".** Each reason nudges later suggestions by a small, capped amount (`lib/stylist/learn.ts`).
 - **Photos** are chosen up to 400 at a time, shrunk in the browser and read four at a time, three batches side by side (`lib/photo-run.ts`, `app/api/photos/route.ts`). Repeats and photos already read are skipped before anything is sent. In group photos the owner taps their own outline, and only that cut-out is read. No faces are recognised, and only a small crop of each garment is kept.

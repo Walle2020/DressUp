@@ -1,3 +1,4 @@
+import { senseCost } from "./sense";
 import { COLORS, KINDS, slotOf, type Kind, type Piece, type Slot } from "@/lib/wardrobe";
 
 export interface DayContext {
@@ -119,6 +120,7 @@ export function scoreOutfit(pieces: Piece[], ctx: DayContext, history: WearRecor
   cost += pieces.reduce((sum, p) => sum + weatherCost(p, ctx) + repeatCost(p, history), 0);
   cost += Math.abs(warmthGap) * (warmthGap < 0 ? 1.1 : 0.9);
   cost += colorCost(pieces) * (ctx.colorful ? 0.4 : 1);
+  cost += senseCost(pieces);
   for (const clash of ctx.clashes ?? []) {
     if (clash.ids.every((id) => pieces.some((p) => p.id === id))) cost += clash.cost;
   }
@@ -137,7 +139,7 @@ export const KEEP_FEW: typeof KEEP = { top: 5, dress: 3, bottom: 4, layer: 3, ou
 function shortlist(pieces: Piece[], slot: keyof typeof KEEP, ctx: DayContext, history: WearRecord[], keep: number): Piece[] {
   const solo = (p: Piece) => formalityCost(p, ctx.formality) + weatherCost(p, ctx) + repeatCost(p, history);
   return pieces
-    .filter((p) => slotOf(p) === slot)
+    .filter((p) => slotOf(p) === slot && p.everyday !== false)
     .map((p) => ({ p, cost: solo(p) }))
     .sort((a, b) => a.cost - b.cost)
     .slice(0, keep)
@@ -197,6 +199,26 @@ export function suggest(wardrobe: Piece[], ctx: DayContext, history: WearRecord[
     }
     if (!best) break;
     chosen.push(best);
+  }
+  return chosen;
+}
+
+/** A varied shortlist for a second opinion: good outfits first, without many near-copies. */
+export function shortlistOutfits(ranked: Outfit[], count = 12): Outfit[] {
+  const chosen: Outfit[] = [];
+  const uses = new Map<string, number>();
+  const pool = ranked.slice(0, 1500);
+  while (chosen.length < count) {
+    let best: Outfit | undefined;
+    let bestValue = -Infinity;
+    for (const o of pool) {
+      if (chosen.includes(o)) continue;
+      const value = o.score - o.pieces.reduce((sum, p) => sum + (uses.get(p.id) ?? 0) * (["top", "dress"].includes(slotOf(p)) ? 1.6 : (SHARED[slotOf(p)] ?? 0) * 0.5), 0);
+      if (value > bestValue) [best, bestValue] = [o, value];
+    }
+    if (!best) break;
+    chosen.push(best);
+    for (const p of best.pieces) uses.set(p.id, (uses.get(p.id) ?? 0) + 1);
   }
   return chosen;
 }

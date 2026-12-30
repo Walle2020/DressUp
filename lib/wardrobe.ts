@@ -80,7 +80,13 @@ export interface Piece {
   formality: number;
   waterproof: boolean;
   pattern?: Pattern;
+  /** False for clothes with one purpose, such as cycling shoes. They are kept, but never suggested. */
+  everyday?: boolean;
+  /** The actual shade, when it is known more closely than `color`. */
+  hex?: string | null;
 }
+
+export const isHex = (v: unknown): v is string => typeof v === "string" && /^#[0-9a-f]{6}$/i.test(v);
 
 export const slotOf = (p: { kind: Kind }): Slot => KINDS[p.kind].slot;
 

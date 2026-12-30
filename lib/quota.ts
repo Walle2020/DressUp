@@ -5,10 +5,11 @@ import { getDb, schema } from "./db";
 const { aiUse } = schema;
 
 /** What one person can have read in a calendar month. Enough for a first import of three years of orders and a year of photos. */
-export const MONTHLY = { mail: 1000, photo: 1000 };
+export const MONTHLY = { mail: 1000, photo: 1000, style: 400 };
 export type Quota = keyof typeof MONTHLY;
 export const OVER = {
   mail: "You've reached this month's limit for reading emails and receipts. It starts again next month.",
+  style: "",
   photo: "You've reached this month's limit for reading photos. It starts again next month.",
 };
 

@@ -8,7 +8,7 @@ export interface Bucket<T> { key: string; title: string; items: T[] }
 
 const TYPES: Record<Slot, string> = {
   top: "Tops", dress: "Dresses", layer: "Layers", bottom: "Bottoms",
-  outer: "Coats and jackets", shoes: "Shoes", accessory: "Accessories", special: "Swim, snow and slippers",
+  outer: "Coats and jackets", shoes: "Shoes", accessory: "Accessories", special: "Sport, swim, snow and slippers",
 };
 /** Near shades share a group, or a small wardrobe would be a page of single items. */
 const SHADES: Record<string, [title: string, colors: Color[]]> = {
@@ -35,7 +35,7 @@ function seasonOf(p: Piece): keyof typeof SEASONS {
 const styleOf = (p: Piece) => String(Math.min(5, Math.max(1, Math.round(p.formality))));
 
 const RULES: Record<View, { titles: [key: string, title: string][]; keyOf: (p: Piece) => string }> = {
-  type: { titles: Object.entries(TYPES), keyOf: slotOf },
+  type: { titles: Object.entries(TYPES), keyOf: (p) => (p.everyday === false ? "special" : slotOf(p)) },
   color: {
     titles: Object.entries(SHADES).map(([key, [title]]) => [key, title]),
     keyOf: (p) => Object.keys(SHADES).find((key) => SHADES[key][1].includes(p.color))!,

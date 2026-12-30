@@ -46,6 +46,7 @@ export function GarmentFields({ garment }: { garment?: Garment }) {
         </label>
       </div>
       <label className="check"><input type="checkbox" name="waterproof" defaultChecked={garment?.waterproof} /> Waterproof</label>
+      <label className="check"><input type="checkbox" name="everyday" defaultChecked={garment?.everyday ?? true} /> Suggest it in daily outfits</label>
       <div><button className="button">{garment ? "Save changes" : "Add to wardrobe"}</button></div>
     </GarmentForm>
   );

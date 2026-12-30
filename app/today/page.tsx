@@ -3,17 +3,21 @@ import { chooseOutfit, clearOutfit, turnDown } from "../actions";
 import { ActionButton, CityForm, NotForMe, TimezoneSync } from "@/components/client";
 import { Look } from "@/components/look";
 import { redirect } from "next/navigation";
+import { Suspense } from "react";
 import { requireUser } from "@/lib/auth";
 import { getGarments, getProfile, getVerdicts, getWears } from "@/lib/data";
 import { addDays, daysBetween, format, today } from "@/lib/dates";
-import { googleConfigured } from "@/lib/env";
+import { canUseAi, googleConfigured } from "@/lib/env";
 import { eventsOn, googleConnected, GoogleAccessError } from "@/lib/google";
 import { explain, GOOD_ENOUGH, suggest, type DayContext } from "@/lib/stylist/engine";
 import { RUNS_SHIFT } from "@/lib/person";
-import { headline, skyOf, takeAlong } from "@/lib/stylist/brief";
+import { headline, planOf, skyOf, takeAlong } from "@/lib/stylist/brief";
+import { choose, type Chosen } from "@/lib/stylist/choose";
 import { learn } from "@/lib/stylist/learn";
 import { occasionFor, type CalendarEvent } from "@/lib/stylist/occasion";
 import { getForecast } from "@/lib/stylist/weather";
+import { understand } from "@/lib/understand";
+import { slotOf } from "@/lib/wardrobe";
 
 async function calendar(day: string, timezone: string): Promise<{ events: CalendarEvent[]; note?: string }> {
   if (!googleConfigured || !(await googleConnected("googlecalendar"))) return { events: [] };
@@ -43,6 +47,7 @@ export default async function Today() {
     profile.latitude != null && profile.longitude != null ? getForecast(profile.latitude, profile.longitude, profile.timezone) : null,
     calendar(day, profile.timezone),
   ]);
+  const example = owned.every((g) => g.source === "sample");
   const waiting = garments.length - owned.length;
   const weather = forecast?.get(day);
   const occasion = occasionFor(day, events, profile.workFormality);
@@ -64,17 +69,56 @@ export default async function Today() {
   const degrees = (c: number) => `${Math.round(profile.units === "F" ? c * 1.8 + 32 : c)}°`;
   const history = wears.map((w) => ({ daysAgo: daysBetween(w.day, day), garmentIds: w.garmentIds }));
   const chosen = (wears.find((w) => w.day === day)?.garmentIds ?? []).flatMap((id) => byId.get(id) ?? []);
-  const options = suggest(owned, ctx, history);
   const tips = (pieces: Parameters<typeof takeAlong>[2]) => {
     const take = takeAlong(weather, occasion, pieces);
     return take.length > 0 && <p>Take {new Intl.ListFormat("en").format(take)}.</p>;
   };
 
+  async function Options() {
+    const ai = canUseAi(user) && !example;
+    const wardrobe = ai ? await understand(user.id, owned) : owned;
+    const known = new Map(wardrobe.map((g) => [g.id, g]));
+    const options: Chosen[] = ai
+      ? await choose(user.id, wardrobe, ctx, history, { day, plan: planOf(occasion), verdicts: verdicts.length })
+      : suggest(wardrobe, ctx, history);
+    if (!options.length) {
+      return (
+        <div className="empty">
+          <h2>Not enough clothes for an outfit yet</h2>
+          <p>DressUp needs at least one top and one bottom, or a dress.</p>
+          <div className="row"><Link className="button" href="/wardrobe/add">Add clothes</Link></div>
+        </div>
+      );
+    }
+    const barefoot = !wardrobe.some((g) => g.everyday && slotOf(g) === "shoes");
+    return (
+      <>
+        {barefoot && <p className="note">You have no everyday shoes saved, so these outfits have none. <Link href="/wardrobe/basics">Tick a pair you own</Link></p>}
+        <div className="looks">
+          {options.map((o, i) => (
+            <Look key={o.pieces.map((p) => p.id).join()} title={i ? "Or something different" : "Best for today"} garments={o.pieces.map((p) => known.get(p.id)!)} actions={
+              <>
+                <ActionButton action={chooseOutfit.bind(null, day, o.pieces.map((p) => p.id))}>Wear this</ActionButton>
+                <NotForMe pieces={o.pieces.map(({ id, name }) => ({ id, name }))} action={turnDown.bind(null, day, occasion.key, o.pieces.map((p) => p.id))} />
+              </>
+            }>
+              <ul className="reasons">
+                {o.score < GOOD_ENOUGH && <li>A compromise: your wardrobe has no strong match for today. <Link href="/shop">See what would help</Link></li>}
+                {[...(o.why ? [o.why] : []), ...explain(o, ctx, history, Boolean(weather))].slice(0, 2).map((r) => <li key={r}>{r}</li>)}
+              </ul>
+              {tips(o.pieces)}
+            </Look>
+          ))}
+        </div>
+      </>
+    );
+  }
+
   return (
     <div className={`day sky-${skyOf(weather)}`}>
       {profile.timezone === "UTC" && <TimezoneSync />}
       <div className="wide">
-        {owned.every((g) => g.source === "sample") && <p className="example">This is an example wardrobe. <Link href="/wardrobe/add">Build your own</Link></p>}
+        {example && <p className="example">This is an example wardrobe. <Link href="/wardrobe/add">Build your own</Link></p>}
         <section className="brief">
           <p>{format(day, { weekday: "long", day: "numeric", month: "long" })}</p>
           <h1>{headline(weather, occasion)}</h1>
@@ -93,29 +137,10 @@ export default async function Today() {
               {tips(chosen)}
             </Look>
           </div>
-        ) : options.length > 0 ? (
-          <div className="looks">
-            {options.map((o, i) => (
-              <Look key={o.pieces.map((p) => p.id).join()} title={i ? "Or something different" : "Best for today"} garments={o.pieces.map((p) => byId.get(p.id)!)} actions={
-                <>
-                  <ActionButton action={chooseOutfit.bind(null, day, o.pieces.map((p) => p.id))}>Wear this</ActionButton>
-                  <NotForMe pieces={o.pieces.map(({ id, name }) => ({ id, name }))} action={turnDown.bind(null, day, occasion.key, o.pieces.map((p) => p.id))} />
-                </>
-              }>
-                <ul className="reasons">
-                  {o.score < GOOD_ENOUGH && <li>A compromise: your wardrobe has no strong match for today. <Link href="/shop">See what would help</Link></li>}
-                  {explain(o, ctx, history, Boolean(weather)).slice(0, 2).map((r) => <li key={r}>{r}</li>)}
-                </ul>
-                {tips(o.pieces)}
-              </Look>
-            ))}
-          </div>
         ) : (
-          <div className="empty">
-            <h2>Not enough clothes for an outfit yet</h2>
-            <p>DressUp needs at least one top and one bottom, or a dress.</p>
-            <div className="row"><Link className="button" href="/wardrobe/add">Add clothes</Link></div>
-          </div>
+          <Suspense fallback={<div className="looks choosing" role="status"><p>Choosing from your {owned.length} pieces</p><div /><div /></div>}>
+            <Options />
+          </Suspense>
         )}
       </div>
     </div>

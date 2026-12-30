@@ -1,6 +1,7 @@
 import { redirect } from "next/navigation";
 import Link from "next/link";
 import { SignIn, SignOut } from "@/components/client";
+import { Figure } from "@/components/figure";
 import { GarmentArt } from "@/components/garment-art";
 import { Rail } from "@/components/rail";
 import { currentUser } from "@/lib/auth";
@@ -19,7 +20,7 @@ const ORDERS = [
   { shop: "A photo from Saturday", line: "You, in a denim jacket", piece: "Denim jacket" },
 ];
 const DAYS = [
-  { sky: "cold", day: "Tuesday", brief: "41° and dry, a workday", pieces: ["Camel wool coat", "Light blue poplin shirt", "Beige chinos", "Brown Chelsea boots"] },
+  { sky: "cold", day: "Tuesday", brief: "41° and dry, a workday", pieces: ["Camel wool coat", "Light blue poplin shirt", "Dark jeans", "Brown Chelsea boots"] },
   { sky: "warm", day: "Saturday", brief: "74° and clear, a day off", pieces: ["Olive linen shirt", "Navy shorts", "White sneakers"] },
 ];
 
@@ -78,7 +79,7 @@ export default async function Welcome({ searchParams }: { searchParams: Promise<
             {DAYS.map(({ sky, day, brief, pieces }) => (
               <figure key={day} className={`sky-${sky}`}>
                 <figcaption><strong>{day}</strong>{brief}</figcaption>
-                <div className="flatlay" data-count={pieces.length}>{named(...pieces).map((s) => <span key={s.name}><GarmentArt {...s} /></span>)}</div>
+                <Figure pieces={named(...pieces).map((s) => ({ id: s.name, warmth: 0, formality: 3, waterproof: false, ...s }))} />
               </figure>
             ))}
           </div>

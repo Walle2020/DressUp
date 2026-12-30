@@ -46,10 +46,10 @@ export async function POST(request: Request) {
           if (!match.imageUrl) pictures.push({ id: match.id, photo: photo - 1, box });
           continue;
         }
-        const { name, brand, kind, color, pattern, warmth, formality, waterproof } = item;
+        const { name, brand, kind, color, pattern, warmth, formality, waterproof, everyday, hex } = item;
         const id = randomUUID();
         const [row] = await tx.insert(garment).values({
-          id, userId: user.id, name, brand, kind, color, pattern, warmth, formality, waterproof, seen: timesSeen, source: "photo", status: "review",
+          id, userId: user.id, name, brand, kind, color, pattern, warmth, formality, waterproof, everyday, hex, seen: timesSeen, source: "photo", status: "review",
         }).returning();
         now.push(row);
         // Two alike in one batch were told apart by the reader, so they must not be merged here.

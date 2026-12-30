@@ -23,9 +23,9 @@ export async function saveImport(
   const today = new Date().toISOString().slice(0, 10);
   const { add, flag, drop } = reconcile(known, items, day ?? today, day !== null);
   const rows = add.map(({ item, status, purchasedOn, returnedOn }): NewGarment => {
-    const { name, brand, kind, color, pattern, warmth, formality, waterproof, product, shade, orderNumber } = item;
+    const { name, brand, kind, color, pattern, warmth, formality, waterproof, everyday, hex, product, shade, orderNumber } = item;
     return {
-      id: randomUUID(), userId, name, brand, kind, color, pattern, warmth, formality, waterproof, product, shade, orderNumber,
+      id: randomUUID(), userId, name, brand, kind, color, pattern, warmth, formality, waterproof, everyday, hex, product, shade, orderNumber,
       imageUrl: details.image(item), source: details.source, status, purchasedOn, returnedOn,
     };
   });

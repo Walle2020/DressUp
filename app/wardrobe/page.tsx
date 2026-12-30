@@ -9,7 +9,7 @@ import { slotOf, type Slot } from "@/lib/wardrobe";
 
 /** What outfits are waiting for, most blocking first. */
 function thin(count: (s: Slot) => number): string | null {
-  if (count("shoes") === 0) return "You have no shoes here yet, and every outfit needs a pair.";
+  if (count("shoes") === 0) return "You have no everyday shoes here yet, and every outfit needs a pair.";
   if (count("top") + count("dress") === 0) return "You have no tops here yet.";
   if (count("bottom") + count("dress") === 0) return "You have no bottoms here yet.";
   if (count("top") + count("dress") < 4) return "A few more tops would give you real variety.";
@@ -22,7 +22,7 @@ export default async function Wardrobe({ searchParams }: { searchParams: Promise
   const [garments, wears, query] = await Promise.all([getGarments(user.id), getWears(user.id, "2000-01-01"), searchParams]);
   const waiting = garments.filter((g) => g.status === "review").length;
   const owned = garments.filter((g) => g.status === "owned");
-  const count = (slot: Slot) => owned.filter((g) => slotOf(g) === slot).length;
+  const count = (slot: Slot) => owned.filter((g) => g.everyday && slotOf(g) === slot).length;
   const by = isView(query.by) ? query.by : "type";
   const sections = bucketsOf(owned, by);
   const missing = owned.length > 0 ? thin(count) : null;
@@ -61,7 +61,7 @@ export default async function Wardrobe({ searchParams }: { searchParams: Promise
             {items.map((g) => (
               <li key={g.id}>
                 <Link className="tile" href={`/wardrobe/${g.id}`}>
-                  <span className="art"><GarmentArt {...g} name="" /></span>
+                  <span className="art"><GarmentArt {...g} decorative /></span>
                   <strong>{g.name}</strong>
                   <small>{[g.brand, times.get(g.id) && `worn ${times.get(g.id)}×`].filter(Boolean).join(", ")}</small>
                 </Link>

@@ -1,7 +1,7 @@
 "use server";
 
 import { randomUUID } from "node:crypto";
-import { and, eq, inArray, notInArray } from "drizzle-orm";
+import { and, eq, inArray, notInArray, sql } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
@@ -24,7 +24,8 @@ import { STAPLES } from "@/lib/stylist/gaps";
 import { isReason } from "@/lib/stylist/learn";
 import { isOccasion } from "@/lib/stylist/occasion";
 import { findPlace } from "@/lib/stylist/weather";
-import { isColor, isKind, isPattern, KINDS } from "@/lib/wardrobe";
+import { isSportShoe } from "@/lib/stylist/sense";
+import { COLORS, isColor, isKind, isPattern, KINDS } from "@/lib/wardrobe";
 
 const { garment, profile, verdict, wear } = schema;
 type NewGarment = typeof garment.$inferInsert;
@@ -162,8 +163,11 @@ export async function saveGarment(_: FormState, form: FormData): Promise<FormSta
     pattern: isPattern(form.get("pattern")) ? (form.get("pattern") as Garment["pattern"]) : ("plain" as const),
   };
   const db = await getDb();
-  if (id) await db.update(garment).set(values).where(and(eq(garment.id, id), eq(garment.userId, user.id)));
-  else await db.insert(garment).values({ id: randomUUID(), userId: user.id, source: "manual", status: "owned", ...values });
+  const everyday = form.get("everyday") === "on";
+  // A new color replaces the exact shade that was worked out for the old one.
+  const hex = sql<string>`case when ${garment.color} = ${color} and ${garment.hex} is not null then ${garment.hex} else ${COLORS[color].hex} end`;
+  if (id) await db.update(garment).set({ ...values, everyday, hex }).where(and(eq(garment.id, id), eq(garment.userId, user.id)));
+  else await db.insert(garment).values({ id: randomUUID(), userId: user.id, source: "manual", status: "owned", ...values, everyday: everyday && !isSportShoe(values), hex: COLORS[color].hex });
   refresh();
   redirect("/wardrobe");
 }
@@ -206,7 +210,7 @@ export async function addBasics(form: FormData) {
     await db.delete(garment).where(and(eq(garment.userId, user.id), eq(garment.source, "sample")));
     await db.insert(garment).values(rows.map((b): NewGarment => ({
       id: randomUUID(), userId: user.id, name: b.name, kind: b.kind, color: b.color,
-      warmth: b.warmth ?? KINDS[b.kind].warmth, formality: b.formality ?? KINDS[b.kind].formality, waterproof: b.waterproof ?? false,
+      warmth: b.warmth ?? KINDS[b.kind].warmth, formality: b.formality ?? KINDS[b.kind].formality, waterproof: b.waterproof ?? false, hex: COLORS[b.color].hex,
       source: "manual", status: "owned",
     })));
   }
@@ -221,7 +225,7 @@ export async function ownStaple(name: string) {
   if (!s) return;
   await (await getDb()).insert(garment).values({
     id: randomUUID(), userId: user.id, name: s.name, kind: s.kind, color: s.color, pattern: s.pattern ?? "plain",
-    warmth: s.warmth ?? KINDS[s.kind].warmth, formality: s.formality ?? KINDS[s.kind].formality, waterproof: s.waterproof ?? false,
+    warmth: s.warmth ?? KINDS[s.kind].warmth, formality: s.formality ?? KINDS[s.kind].formality, waterproof: s.waterproof ?? false, hex: COLORS[s.color].hex,
     source: "manual", status: "owned",
   });
   refresh();

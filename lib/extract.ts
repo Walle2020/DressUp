@@ -3,13 +3,17 @@ import { anthropic } from "@ai-sdk/anthropic";
 import { generateText, Output } from "ai";
 import { z } from "zod";
 import type { Box, Group } from "./photos";
-import { COLOR_KEYS, KIND_KEYS, PATTERN_KEYS } from "./wardrobe";
+import { isSportShoe } from "./stylist/sense";
+import { COLOR_KEYS, COLORS, isHex, KIND_KEYS, PATTERN_KEYS } from "./wardrobe";
 
 // Receipts are plentiful and easy to read, so they use a small, cheap model. Photos need a stronger one.
 // With ANTHROPIC_API_KEY set, calls go straight to Anthropic; otherwise through Vercel AI Gateway.
 const direct = Boolean(process.env.ANTHROPIC_API_KEY);
-const TEXT_MODEL = direct ? anthropic("claude-haiku-5-5") : "anthropic/claude-haiku-5.5";
+export const TEXT_MODEL = direct ? anthropic("claude-haiku-5-5") : "anthropic/claude-haiku-5.5";
 const PHOTO_MODEL = direct ? anthropic("claude-sonnet-5-6") : "anthropic/claude-sonnet-5.6";
+
+export const EVERYDAY = "False if it is made for one activity and would look odd with ordinary clothes: cycling, golf or football shoes, cycling shorts, team kit, costumes, uniforms. True for anything worn day to day, including running shoes, polos and joggers";
+export const HEX = 'Best estimate of the actual fabric colour as a hex code, using the shop\'s name for the shade. "Moss" is about #4b5443, not a bright green';
 
 const item = z.object({
   name: z.string().describe('Short descriptive name including colour, e.g. "Navy merino sweater". No brand, size or price.'),
@@ -20,6 +24,8 @@ const item = z.object({
   warmth: z.number().describe("Insulation from 0 (sandals) to 5 (winter coat). T-shirt 1, shirt 1.5, sweater 3."),
   formality: z.number().describe("1 very casual, 2 casual, 3 smart casual, 4 business, 5 formal"),
   waterproof: z.boolean().describe("True only if stated or unmistakable"),
+  everyday: z.boolean().describe(EVERYDAY),
+  hex: z.string().describe(HEX),
   imageUrl: z.string().nullable().describe("The [image ...] address next to this product, copied exactly; otherwise null"),
 });
 
@@ -35,7 +41,7 @@ export type ExtractedReceiptItem = z.infer<typeof receiptItem>;
 
 const INSTRUCTIONS = `You catalogue clothing for a personal wardrobe app.
 List each clothing, footwear or accessory item the person wears. Leave out everything else: homeware, electronics, food, cosmetics, underwear, socks, sleepwear, gift cards, and children's clothing.
-Swim trunks and swimsuits are swimwear, not shorts. Insulated ski or snow clothing is snow. House slippers are slippers.
+Swim trunks and swimsuits are swimwear, not shorts. Insulated ski or snow clothing is snow. House slippers are slippers. Cycling, golf and other sports shoes are sneakers, never dress shoes.
 If there is nothing that qualifies, return an empty list. Never invent items.`;
 
 const clamp = (n: number, min: number, max: number) => Math.min(max, Math.max(min, n));
@@ -47,6 +53,8 @@ const tidy = <T extends ExtractedItem>(list: T[]) =>
     warmth: clamp(i.warmth, 0, 5),
     formality: clamp(i.formality, 1, 5),
     waterproof: i.waterproof || i.kind === "raincoat",
+    everyday: i.everyday && !isSportShoe(i),
+    hex: isHex(i.hex) ? i.hex : COLORS[i.color].hex,
   }));
 
 export async function extractFromReceipt(receipt: string): Promise<ExtractedReceiptItem[]> {

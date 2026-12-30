@@ -22,7 +22,7 @@ export default async function Basics() {
                 <li key={b.name}>
                   <label className="tile pick">
                     <input type="checkbox" name="basic" value={b.name} disabled={owned.has(b.name)} />
-                    <span className="art"><GarmentArt kind={b.kind} color={b.color} name="" /></span>
+                    <span className="art"><GarmentArt name={b.name} kind={b.kind} color={b.color} decorative /></span>
                     <strong>{b.name}</strong>
                     {owned.has(b.name) && <small>Already in your wardrobe</small>}
                   </label>

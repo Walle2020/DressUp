@@ -85,14 +85,22 @@ code { font-size: 0.9em; overflow-wrap: anywhere; }
 .looks { display: grid; gap: 1.5rem; }
 @media (min-width: 52rem) { .looks:has(> :nth-child(2)) { grid-template-columns: 1fr 1fr; } .looks > :only-child { max-width: 36rem; } }
 .look { display: flex; flex-direction: column; }
-/* Pieces are laid out together on one surface, tops above, bottoms and shoes below. */
-.flatlay { display: grid; grid-template-columns: repeat(6, 1fr); gap: 0.9rem 0.5rem; align-items: center; align-content: center; background: var(--ground); border-radius: 22px; padding: clamp(1.1rem, 4vw, 2.2rem); aspect-ratio: 1 / 1.02; box-shadow: 0 1px 2px rgb(20 40 60 / 0.05), 0 18px 40px -22px rgb(20 40 60 / 0.28); }
-.flatlay > * { grid-column: span 3; display: block; aspect-ratio: 5 / 6; min-width: 0; max-height: 100%; justify-self: center; width: 100%; border-radius: 8px; transition: transform 0.2s; }
-.flatlay a:hover { transform: scale(1.025); }
-.flatlay[data-count="1"] > * { grid-column: 2 / span 4; }
-.flatlay[data-count="3"] > :first-child { grid-row: span 2; }
-.flatlay[data-count="3"] > * { aspect-ratio: auto; height: 100%; }
-.flatlay[data-count="5"] > :nth-child(n + 3), .flatlay[data-count="6"] > *, .flatlay[data-count="7"] > * { grid-column: span 2; }
+/* The outfit as worn, with your own pictures of each piece down the side. */
+.outfit { display: grid; grid-template-columns: 1fr clamp(4.25rem, 21%, 6.5rem); gap: 0.75rem; background: var(--ground); border-radius: 22px; padding: clamp(1rem, 3vw, 1.75rem); aspect-ratio: 1 / 1.16; box-shadow: 0 1px 2px rgb(20 40 60 / 0.05), 0 18px 40px -22px rgb(20 40 60 / 0.28); }
+.outfit > ul { display: flex; flex-direction: column; justify-content: center; gap: 0.6rem; min-height: 0; }
+.outfit li { flex: 0 1 7.5rem; min-height: 0; }
+.outfit li a { display: block; height: 100%; border-radius: 10px; overflow: hidden; background: var(--tile); }
+.outfit li .garment-art { padding: 14%; }
+.outfit li .garment-photo { border-radius: 0; }
+.figure { display: block; width: 100%; height: 100%; }
+/* The card sets the size, not the drawing. */
+.outfit { min-height: 0; grid-template-rows: minmax(0, 1fr); }
+.outfit .figure { height: 0; min-height: 100%; }
+.worn { filter: drop-shadow(0 0.8px 1px rgb(10 10 30 / 0.28)); }
+.note { margin-block: 0 1.25rem; }
+.choosing p { grid-column: 1 / -1; margin: 0; }
+.choosing div { aspect-ratio: 1 / 1.16; border-radius: 22px; background: var(--ground); animation: pulse 1.4s ease-in-out infinite alternate; }
+@media (min-width: 52rem) { .outfit, .choosing div { aspect-ratio: 1; } .choosing { grid-template-columns: 1fr 1fr; } }
 .look h2 { margin-top: 1.25rem; }
 .pieces { margin-top: 0.6rem; }
 .pieces li { display: flex; justify-content: space-between; gap: 1rem; padding-block: 0.5rem; border-bottom: 1px solid var(--line); }
@@ -253,7 +261,7 @@ body:has(.landing) .top { position: absolute; inset: 0 0 auto; background: none;
 @media (min-width: 52rem) { .days { grid-template-columns: 1fr 1fr; } }
 .days figure { margin: 0; background: var(--sky); padding: clamp(1.25rem, 3vw, 2.25rem); }
 .days figcaption { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 1rem; }
-.days .flatlay { background: none; box-shadow: none; padding: 1.25rem 0 0; }
+.days .figure { height: clamp(22rem, 42vw, 32rem); margin-top: 1rem; }
 .missing { background: radial-gradient(#fff 10%, var(--tile) 75%); padding: 9%; }
 .upgrade .goes { margin-top: 2.25rem; font-size: 1rem; font-weight: 600; }
 .upgrade ul { display: flex; gap: 0.75rem; margin-top: 0.75rem; }

@@ -26,7 +26,7 @@ export default function Privacy() {
       <section className="section">
         <h2>Who else is involved</h2>
         {composio && <p><strong>Composio</strong> holds your permission for Gmail and Calendar, and passes on what DressUp asks Google for.</p>}
-        <p><strong>Anthropic</strong> provides the AI that reads the matching emails and the photos you choose.</p>
+        <p><strong>Anthropic</strong> provides the AI that reads the matching emails and the photos you choose. It also checks that each day's outfits make sense, from the names of your clothes, the weather and whether it is a workday. It does not see your calendar.</p>
         <p><strong>Vercel and Neon</strong> run the site and its database.</p>
         <p><strong>Open-Meteo</strong> gets the location of your city, for the forecast.</p>
         <p><strong>Shopify</strong> gets the kind of garment, department, country and price range being searched for, but not who is asking. Shops see your visit when you open a link, and DressUp may earn a commission if you buy.</p>

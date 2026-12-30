@@ -120,6 +120,10 @@ export const garment = pgTable("garment", {
   warmth: real().notNull(),
   formality: real().notNull(),
   waterproof: boolean().notNull().default(false),
+  /** False for clothes with one purpose, such as cycling shoes. */
+  everyday: boolean().notNull().default(true),
+  /** The actual shade. Null until it has been worked out (`lib/understand.ts`). */
+  hex: text(),
   imageUrl: text("image_url"),
   source: text().$type<"gmail" | "receipt" | "photo" | "manual" | "sample">().notNull(),
   // Imports arrive as "review": an order can be a gift or a return, so the owner confirms each one.
@@ -174,3 +178,12 @@ export const importedEmail = pgTable("imported_email", {
 export type Garment = typeof garment.$inferSelect;
 export type Verdict = typeof verdict.$inferSelect;
 export type Profile = typeof profile.$inferSelect;
+
+/** The outfits chosen for a day, so that they stay put while the day does. */
+export const pick = pgTable("pick", {
+  userId: userId(),
+  day: date().notNull(),
+  /** What they were chosen for. When this changes, they are chosen again. */
+  situation: text().notNull(),
+  outfits: jsonb().$type<{ ids: string[]; why: string }[]>().notNull(),
+}, (t) => [primaryKey({ columns: [t.userId, t.day] })]);

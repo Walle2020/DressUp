@@ -17,15 +17,17 @@ const FEELS: Record<Sky, string> = { freezing: "Freezing", cold: "Cold", mild: "
 // Titles are quoted as written: they often start with a name.
 const named = (e: CalendarEvent, max: number) => `“${e.title.slice(0, max)}”${e.start ? ` at ${e.start}` : ""}`;
 
+export const planOf = (occasion: Occasion): string => ({
+  work: "a workday", home: "a day working from home", relaxed: "a day off", dinner: "a dinner out",
+  formal: "a formal event", active: "an active day", travel: "a travel day",
+}[occasion.key]);
+
 /** The day in one line, such as "Cold and wet, with “Client pitch” at 13:00". */
 export function headline(weather: DayWeather | undefined, occasion: Occasion): string {
   const event = occasion.because && !occasion.because.allDay
     ? named(occasion.because, 60)
     : null;
-  const plan = {
-    work: "a workday", home: "a day working from home", relaxed: "a day off", dinner: "a dinner out",
-    formal: "a formal event", active: "an active day", travel: "a travel day",
-  }[occasion.key];
+  const plan = planOf(occasion);
   if (!weather) return event ? `Dressing for ${event}` : `Dressing for ${plan}`;
   let feel = FEELS[skyOf({ ...weather, rainChance: 0 })];
   if (weather.snow) feel += " and snowy";
