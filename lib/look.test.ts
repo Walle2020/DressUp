@@ -26,7 +26,7 @@ import { MONTHLY } from "./quota";
 const { fetchPicture, isPublic } = await vi.importActual<typeof import("./fetch-picture")>("./fetch-picture");
 const g = (id: string, name: string, kind: Kind, over: Partial<Garment> = {}): Garment => ({
   id, userId: "ana", name, kind, color: "navy", brand: null, pattern: "plain", warmth: KINDS[kind].warmth, formality: KINDS[kind].formality,
-  waterproof: false, everyday: true, hex: null, accent: null, imageUrl: null, source: "gmail", status: "owned", purchasedOn: null, returnedOn: null,
+  waterproof: false, everyday: true, hex: null, accent: null, imageUrl: null, cutout: null, source: "gmail", status: "owned", purchasedOn: null, returnedOn: null,
   product: null, shade: null, orderNumber: null, seen: 0, createdAt: new Date(0), ...over,
 });
 const roll = g("roll", "Moss turtleneck", "sweater", { hex: "#4b5443", imageUrl: "https://shop.example/roll.jpg" });

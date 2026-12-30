@@ -1,3 +1,4 @@
+import { Cutouts } from "@/components/cutouts";
 import Link from "next/link";
 import { after } from "next/server";
 import { clearSample } from "../actions";
@@ -6,7 +7,7 @@ import { Dresser } from "@/components/dresser";
 import { GarmentArt } from "@/components/garment-art";
 import { requireUser } from "@/lib/auth";
 import { matchShades } from "@/lib/shade";
-import { getGarments, getProfile, getWears } from "@/lib/data";
+import { getGarments, getProfile, getWears, uncut } from "@/lib/data";
 import { today } from "@/lib/dates";
 import { suggest } from "@/lib/stylist/engine";
 import { canTryOn } from "@/lib/zones";
@@ -44,6 +45,7 @@ export default async function Wardrobe({ searchParams }: { searchParams: Promise
 
   return (
     <div className="wide page">
+      <Cutouts items={uncut(garments)} />
       <div className="heading">
         <h1>Your wardrobe</h1>
         <Link className="button" href="/wardrobe/add">Add clothes</Link>

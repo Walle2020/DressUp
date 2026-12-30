@@ -16,7 +16,12 @@ export async function getProfile(userId: string): Promise<Profile> {
 const listed = {
   ...getTableColumns(garment),
   imageUrl: sql<string | null>`case when ${garment.imageUrl} like 'data:%' then '/api/picture/' || ${garment.id} || '?v=' || left(md5(${garment.imageUrl}), 8) else ${garment.imageUrl} end`,
+  cutout: sql<string | null>`case when ${garment.cutout} like 'data:%' then '/api/picture/' || ${garment.id} || '?cut=' || left(md5(${garment.cutout}), 8) else ${garment.cutout} end`,
 };
+
+/** Pictures from the owner's photos that still show whoever was wearing the clothes. */
+export const uncut = (garments: { id: string; imageUrl: string | null; cutout: string | null; pattern: string }[]) =>
+  garments.flatMap((g) => (g.cutout === null && g.imageUrl?.startsWith("/api/picture/") ? [{ id: g.id, src: g.imageUrl, plain: g.pattern === "plain" }] : []));
 
 export async function getGarments(userId: string) {
   const db = await getDb();

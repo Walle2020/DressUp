@@ -1,9 +1,10 @@
 import { redirect } from "next/navigation";
 import { finishReview } from "../../actions";
 import { PickForm } from "@/components/client";
+import { Cutouts } from "@/components/cutouts";
 import { GarmentArt } from "@/components/garment-art";
 import { requireUser } from "@/lib/auth";
-import { getGarments } from "@/lib/data";
+import { getGarments, uncut } from "@/lib/data";
 import { bucketsOf } from "@/lib/buckets";
 import { format } from "@/lib/dates";
 
@@ -17,6 +18,7 @@ export default async function Review() {
   const on = (day: string) => format(day, { day: "numeric", month: "short", year: "numeric" });
   return (
     <div className="wide page">
+      <Cutouts items={uncut(waiting)} />
       <h1>Here&apos;s your wardrobe</h1>
       <p className="lead">
         {waiting.length} {waiting.length === 1 ? "piece" : "pieces"}, sorted by type. Tap anything that isn&apos;t yours any more to leave it out.

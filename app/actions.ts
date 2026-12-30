@@ -171,6 +171,13 @@ export async function saveGarment(_: FormState, form: FormData): Promise<FormSta
   redirect("/wardrobe");
 }
 
+/** For a cut-out that looks odd, because of how they stood or what they carried. */
+export async function showDrawing(id: string) {
+  const user = await requireUser();
+  await (await getDb()).update(garment).set({ cutout: "" }).where(and(eq(garment.id, id), eq(garment.userId, user.id)));
+  revalidatePath("/", "layout");
+}
+
 export async function removeGarment(id: string) {
   const user = await requireUser();
   await (await getDb()).delete(garment).where(and(eq(garment.id, String(id)), eq(garment.userId, user.id)));

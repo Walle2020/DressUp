@@ -6,6 +6,7 @@ import { Diary, Progress, Swatches } from "@/components/diary";
 import { Dressed, WearButton } from "@/components/dressed";
 import { Feel } from "@/components/feel";
 import { Figure } from "@/components/figure";
+import { Cutouts } from "@/components/cutouts";
 import { Look } from "@/components/look";
 import { Tip } from "@/components/mascot";
 import { Spin } from "@/components/spin";
@@ -13,7 +14,7 @@ import { redirect } from "next/navigation";
 import { Suspense } from "react";
 import { requireUser } from "@/lib/auth";
 import type { Garment } from "@/lib/db/schema";
-import { getGarments, getProfile, getVerdicts, getWears } from "@/lib/data";
+import { getGarments, getProfile, getVerdicts, getWears, uncut } from "@/lib/data";
 import { addDays, daysBetween, format, today } from "@/lib/dates";
 import { canUseAi, googleConfigured, picturesOn } from "@/lib/env";
 import { lookKey, lookUrl, readyLooks } from "@/lib/look";
@@ -151,6 +152,7 @@ export default async function Today() {
 
   return (
     <div className={`day sky-${skyOf(weather)}`}>
+      <Cutouts items={uncut(garments)} />
       {profile.timezone === "UTC" && <TimezoneSync />}
       <div className="wide">
         {example && <p className="example">This is an example wardrobe. <Link href="/wardrobe/add">Build your own</Link></p>}

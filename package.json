@@ -7,8 +7,8 @@
     "node": ">=22"
   },
   "scripts": {
-    "dev": "next dev",
-    "build": "node scripts/migrate.mjs && next build",
+    "dev": "node scripts/cutter.mjs && next dev",
+    "build": "node scripts/migrate.mjs && node scripts/cutter.mjs && next build",
     "start": "next start",
     "test": "vitest run",
     "typecheck": "next typegen && tsc --noEmit",
@@ -17,6 +17,7 @@
   "dependencies": {
     "@ai-sdk/anthropic": "^4.0.129",
     "@electric-sql/pglite": "^0.6.4",
+    "@mediapipe/tasks-vision": "^1.5.0",
     "ai": "^7.1.21",
     "better-auth": "^1.7.32",
     "drizzle-orm": "^0.45.4",

@@ -1,5 +1,5 @@
 import { notFound } from "next/navigation";
-import { removeGarment } from "../../actions";
+import { removeGarment, showDrawing } from "../../actions";
 import { ActionButton } from "@/components/client";
 import { GarmentArt } from "@/components/garment-art";
 import { GarmentFields } from "@/components/garment-fields";
@@ -29,6 +29,7 @@ export default async function Edit({ params }: { params: Promise<{ id: string }>
             <img src={garment.imageUrl} alt={`Where ${garment.name} was spotted`} loading="lazy" />
           </details>
         )}
+        {garment.cutout && <ActionButton className="link" action={showDrawing.bind(null, garment.id)}>Show a drawing instead</ActionButton>}
         <p><ActionButton className="button quiet" action={removeGarment.bind(null, id)} confirm={`Remove ${garment.name} from your wardrobe?`}>Remove from wardrobe</ActionButton></p>
       </div>
     </div>

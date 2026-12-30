@@ -73,7 +73,7 @@ export async function PUT(request: Request) {
   const db = await getDb();
   for (const { id, image } of pictures.slice(0, 60)) {
     if (typeof image !== "string" || image.length > 160_000 || !/^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(image)) continue;
-    await db.update(garment).set({ imageUrl: image }).where(and(eq(garment.id, String(id)), eq(garment.userId, user.id)));
+    await db.update(garment).set({ imageUrl: image, cutout: null }).where(and(eq(garment.id, String(id)), eq(garment.userId, user.id)));
   }
   return new Response(null, { status: 204 });
 }
