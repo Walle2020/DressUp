@@ -48,9 +48,7 @@ export default async function Add({ searchParams }: { searchParams: Promise<{ go
       {guest ? (
         <>
           <p>Sign in, and DressUp finds the clothes in your order emails.</p>
-          {googleConfigured || mailer.ready
-            ? <SignInWays google={googleConfigured} composio={composio} email={mailer.ready} label={googleConfigured ? "Sign in with Google" : "Sign in"} />
-            : <NoGoogle />}
+          <SignInWays google={googleConfigured} composio={composio} email={mailer.ready} label={googleConfigured ? "Sign in with Google" : "Sign in"} />
         </>
       ) : connected ? <><MailStep checked={checked} starting={starting} composio={composio} nothing={nothing} seed={Math.random()} />{icloud(nothing)}</>
         : (

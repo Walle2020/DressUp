@@ -60,6 +60,8 @@ Each address can ask for 5 codes an hour, and each network for 15 (`lib/sign-in-
 
 Nothing to set up. Apple has no approval page an app like this can use, so someone creates an [app-specific password](https://support.apple.com/en-us/102654) and pastes it under **Your order emails**. DressUp scans three years of orders once over IMAP (`lib/icloud.ts`), using the password for each request and never saving or logging it. Six wrong passwords in an hour block further tries.
 
+Until emailed codes are set up, "Use iCloud instead" also lets people in without Google (`/icloud`). Apple accepting the password proves the address is theirs, so it signs them in and starts the scan. Sign-ins last 90 days, renewed by use.
+
 ## Connect Gmail through Composio
 
 This is off by default, because Composio needs its own approval after signing in, so the scan cannot start with one tap. With `USE_COMPOSIO` set to `true` and `COMPOSIO_API_KEY` set, Google sign-in asks only for a name and email address, and people connect Gmail and Calendar through [Composio](https://docs.composio.dev/docs/authentication/managed-auth-for-custom-tools). Google's restricted-scope review then applies to Composio's app rather than yours.

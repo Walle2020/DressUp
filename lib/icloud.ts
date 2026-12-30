@@ -53,6 +53,9 @@ async function withMailbox<T>(email: string, pass: string, work: (client: ImapFl
   throw new ICloudSignInError("Apple did not accept the sign-in");
 }
 
+/** Throws unless Apple lets this address and password in. */
+export const ownsMailbox = (email: string, pass: string) => withMailbox(email, pass, async () => true);
+
 const keyOf = (id: string) => `icloud:${createHash("sha256").update(id).digest("hex").slice(0, 40)}`;
 
 /** Order and return emails from the last three years, by subject. Opens nothing. */

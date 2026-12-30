@@ -7,7 +7,7 @@ import { loadSample, sendCode } from "@/app/actions";
 import { GoogleButton } from "@/components/client";
 import { authClient } from "@/lib/auth-client";
 
-/** One main way in. Google when it is set up, with an emailed code for everyone else. */
+/** One main way in, and one other: an emailed code once that is set up, and until then iCloud, which needs nothing from the site's owner. */
 export function SignInWays({ google, composio, email, label, children }: { google: boolean; composio: boolean; email: boolean; label: string; children?: ReactNode }) {
   const [other, setOther] = useState(false);
   if (other) return <EmailCode back={() => setOther(false)} />;
@@ -15,6 +15,7 @@ export function SignInWays({ google, composio, email, label, children }: { googl
     <div className="row">
       {google && <GoogleButton mode="sign-in" composio={composio}>{label}</GoogleButton>}
       {email && <button type="button" className={google ? "link" : "button"} onClick={() => setOther(true)}>{google ? "Use another email" : label}</button>}
+      {!email && <Link className={google ? "link" : "button"} href="/icloud">Use iCloud instead</Link>}
       {children}
     </div>
   );
@@ -37,7 +38,7 @@ export function SignIn({ google, composio, email, guest, example }: { google: bo
   return (
     <div>
       <SignInWays google={google} composio={composio} email={email} label="Build my wardrobe">
-        {example && <button type="button" className={google || email ? "link" : "button"} onClick={trySample} disabled={pending} aria-busy={pending}>See an example</button>}
+        {example && <button type="button" className="link" onClick={trySample} disabled={pending} aria-busy={pending}>See an example</button>}
       </SignInWays>
       {error && <p className="error" role="alert">{error}</p>}
       {google && <p className="small">{composio ? "" : "From your emails, DressUp only reads clothes you ordered or returned. "}<Link href="/privacy">Privacy</Link></p>}

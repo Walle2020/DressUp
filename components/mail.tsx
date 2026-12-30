@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { useCallback, useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore, useTransition, type ReactNode } from "react";
 import { GoogleButton } from "@/components/client";
 import { HueAtWork, Working } from "@/components/working";
 import { inFront } from "@/lib/in-front";
@@ -143,7 +143,7 @@ export function MailCheck({ due, composio }: { due: boolean; composio: boolean }
   }, []);
 
   // The page for building a wardrobe says all this itself, and the landing page has a button that leads there.
-  if (path === "/wardrobe/add" || path === "/welcome") return null;
+  if (path === "/wardrobe/add" || path === "/welcome" || path === "/icloud") return null;
 
   if (progress) {
     return (
@@ -224,7 +224,6 @@ export function ICloudStep({ email, main, seed }: { email: string; main: boolean
   const router = useRouter();
   const { progress, result } = useMail();
   const [open, setOpen] = useState(false);
-  const [problem, setProblem] = useState<string>();
   if (progress?.icloud) {
     return (
       <div className="stack">
@@ -248,15 +247,38 @@ export function ICloudStep({ email, main, seed }: { email: string; main: boolean
     );
   }
   if (!open && !done) return <button type="button" className={main ? "button" : "link"} disabled={Boolean(progress)} onClick={() => setOpen(true)}>{main ? "Scan my iCloud Mail" : "My receipts are in iCloud"}</button>;
+  return <ICloudForm email={email} label="Scan once" error={done?.error} onReady={(address, password) => { void scanICloud(address, password, () => router.refresh()); }} />;
+}
+
+/** The same password signs a new person in and starts the scan, so they are asked once. */
+export function ICloudStart() {
+  const router = useRouter();
+  const [error, setError] = useState<string>();
+  const [pending, start] = useTransition();
   return (
-    <form className="icloud" onSubmit={(e) => {
+    <ICloudForm email="" label="Build my wardrobe" error={error} pending={pending} onReady={(address, password) => start(async () => {
+      setError(undefined);
+      const res = await fetch("/api/icloud/sign-in", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ email: address, password }) }).catch(() => null);
+      const body = (await res?.json().catch(() => null)) as { error?: string } | null;
+      if (!res?.ok || !body) return setError(body?.error ?? "The connection dropped. Try again.");
+      void scanICloud(address, password, () => router.refresh());
+      router.push("/wardrobe/add");
+      router.refresh();
+    })} />
+  );
+}
+
+function ICloudForm({ email, label, error, pending = false, onReady }: { email: string; label: string; error?: string; pending?: boolean; onReady: (address: string, password: string) => void }) {
+  const [problem, setProblem] = useState<string>();
+  return (
+    <form className="icloud" aria-busy={pending} onSubmit={(e) => {
       e.preventDefault();
       const form = new FormData(e.currentTarget);
       const password = appPassword(String(form.get("app-code")));
       if (!password) return setProblem("That isn't an app-specific password. It has 16 lower-case letters, like abcd-efgh-ijkl-mnop.");
       setProblem(undefined);
       mailbox = String(form.get("mailbox")).trim();
-      void scanICloud(mailbox, password, () => router.refresh());
+      onReady(mailbox, password);
     }}>
       <p>Apple gives you a separate password for this. It takes about two minutes.</p>
       <ol>
@@ -266,8 +288,8 @@ export function ICloudStep({ email, main, seed }: { email: string; main: boolean
       </ol>
       <label className="field">iCloud email address<input name="mailbox" type="email" required autoComplete="email" defaultValue={mailbox ?? (isAppleMail(email) ? email : "")} placeholder="you@icloud.com" /></label>
       <label className="field">App-specific password<input name="app-code" type="text" required autoComplete="off" autoCapitalize="none" autoCorrect="off" spellCheck={false} placeholder="abcd-efgh-ijkl-mnop" /></label>
-      {(problem ?? done?.error) && <p className="error" role="alert">{problem ?? done?.error}</p>}
-      <div className="row"><button className="button">Scan once</button></div>
+      {(problem ?? error) && <p className="error" role="alert">{problem ?? error}</p>}
+      <div className="row"><button className="button" disabled={pending}>{pending ? "Checking with Apple" : label}</button></div>
       <p className="small">This password can open your whole mailbox. DressUp uses it for one scan, looks only for order and return emails, and never saves it. Don&apos;t enter your normal Apple password.</p>
     </form>
   );

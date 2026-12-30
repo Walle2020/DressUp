@@ -31,6 +31,8 @@ async function create() {
           },
         }
       : {},
+    // Long enough to open DressUp now and then: signing in again can mean making another Apple password.
+    session: { expiresIn: 90 * 86400 },
     // The landing page says what went wrong.
     onAPIError: { errorURL: "/welcome" },
     // Google tokens can read mail, so they are never stored in plain text.
