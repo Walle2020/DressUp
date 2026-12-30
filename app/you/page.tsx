@@ -2,6 +2,7 @@ import Link from "next/link";
 import { disconnectGoogle, setMailAuto } from "../actions";
 import { ActionButton, DeleteAccount, GoogleButton, SettingsForm, SignOut } from "@/components/client";
 import { ProfileFields } from "@/components/profile-fields";
+import { Hue } from "@/components/hue";
 import { requireUser } from "@/lib/auth";
 import { AccessNote, ConnectionResult } from "@/components/connection";
 import { composioConfigured } from "@/lib/composio";
@@ -21,7 +22,14 @@ export default async function You({ searchParams }: { searchParams: Promise<{ go
   const calendar = signedIn && (await googleConnected("googlecalendar"));
   return (
     <div className="narrow page">
-      <h1>About you</h1>
+      <div className="meet">
+        <h1>About you</h1>
+        <Hue lines={[
+          Object.keys(profile.guessed).length ? { says: "I guessed some of this from your clothes. Tell me where I'm wrong.", sky: "mild" } : { says: "The better I know you, the better I dress you.", sky: "mild" },
+          { says: "Do you feel the cold? I do. Tell me below and I'll add a layer.", sky: "freezing", wears: ["hat"] },
+          { says: "No wrong answers. They only change what I suggest.", sky: "warm" },
+        ]} />
+      </div>
       <ConnectionResult outcome={google} />
       <SettingsForm>
         <ProfileFields profile={profile} />

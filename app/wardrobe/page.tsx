@@ -4,12 +4,14 @@ import { after } from "next/server";
 import { clearSample } from "../actions";
 import { ActionButton } from "@/components/client";
 import { Dresser } from "@/components/dresser";
+import { Hue } from "@/components/hue";
 import { Turn } from "@/components/turn";
 import { GarmentArt } from "@/components/garment-art";
 import { requireUser } from "@/lib/auth";
 import { matchShades } from "@/lib/shade";
 import { getGarments, getProfile, getWears, uncut } from "@/lib/data";
 import { today } from "@/lib/dates";
+import { aboutClothes, aboutOutfit, rotate } from "@/lib/stylist/remarks";
 import { ideas } from "@/lib/stylist/ideas";
 import { weatherFor } from "@/lib/stylist/weather";
 import { turnOf } from "@/lib/turn";
@@ -48,12 +50,16 @@ export default async function Wardrobe({ searchParams }: { searchParams: Promise
   const outfits = by ? [] : ideas(wearable, await weatherFor(profile));
   const dressed = outfits[turn % outfits.length]?.pieces.map((p) => p.id) ?? [];
 
+  const shown = by ? null : aboutOutfit(dressed.flatMap((id) => owned.find((g) => g.id === id) ?? []));
+  const remarks = owned.length ? [...(shown ? [shown] : []), ...rotate(aboutClothes(owned, wears, day, turn), turn), { says: "Tap any part of the person and I'll fetch what you own for it.", sky: "mild" as const }] : [];
+
   return (
     <div className="wide page">
       <Turn page="wardrobe" turn={turn} />
       <Cutouts items={uncut(garments)} />
       <div className="heading">
         <h1>Your wardrobe</h1>
+        {remarks.length > 0 && <Hue lines={remarks} />}
         <Link className="button" href="/wardrobe/add">Add clothes</Link>
       </div>
 

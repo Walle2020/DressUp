@@ -9,7 +9,8 @@ import { Figure } from "@/components/figure";
 import { Cutouts } from "@/components/cutouts";
 import { Look } from "@/components/look";
 import { Working } from "@/components/working";
-import { Mascot, Tip } from "@/components/mascot";
+import { Hue } from "@/components/hue";
+import { Mascot } from "@/components/mascot";
 import { ShareOutfit } from "@/components/share";
 import { Spin } from "@/components/spin";
 import { redirect } from "next/navigation";
@@ -32,11 +33,12 @@ import { getForecast } from "@/lib/stylist/weather";
 import { getToKnow } from "@/lib/profile-guess";
 import { extrasFor } from "@/lib/stylist/gaps";
 import { turnOf } from "@/lib/turn";
-import { Products } from "@/components/products";
+import { OneWaiting, Products } from "@/components/products";
 import { Turn } from "@/components/turn";
 import { matchShades } from "@/lib/shade";
 import { understand } from "@/lib/understand";
-import { slotOf } from "@/lib/wardrobe";
+import { aboutClothes, rotate } from "@/lib/stylist/remarks";
+import { COLORS, slotOf } from "@/lib/wardrobe";
 
 async function calendar(day: string, timezone: string): Promise<{ events: CalendarEvent[]; note?: string }> {
   if (!googleConfigured || !(await googleConnected("googlecalendar"))) return { events: [] };
@@ -102,6 +104,8 @@ export default async function Today() {
   // Nothing to buy is better than something for the wrong department.
   const extras = chosen.length && (profile.told.includes("shopFor") || profile.guessed.shopFor) ? extrasFor(chosen, owned, ctx, profile) : [];
   const extra = extras.length ? extras[turn % extras.length] : null;
+  // Hue matches the piece that shows most.
+  const worth = (["dress", "outer", "layer", "top"] as const).flatMap((s) => chosen.find((g) => slotOf(g) === s) ?? [])[0];
   const instead = extra?.replaces ? byId.get(extra.replaces) : null;
   const ai = canUseAi(user) && !example;
   after(() => matchShades(user.id, owned));
@@ -178,8 +182,13 @@ export default async function Today() {
               : <CityForm />}
           {note && <p className="error">{note}</p>}
           {waiting > 0 && <p><Link href="/wardrobe/review">{waiting} new {waiting === 1 ? "piece is" : "pieces are"} waiting</Link> for you to look over.</p>}
-          {tip ? <Tip sky={skyOf(weather)} wears={tip.wears}>{tip.text}</Tip>
-            : !profile.city && <Tip sky="mild">I&apos;m Hue. Tell me your city and I&apos;ll watch the weather for you.</Tip>}
+          <Hue lines={[
+            tip ? { says: tip.text, sky: skyOf(weather), wears: tip.wears }
+              : profile.city ? { says: "I can't see the weather today, so take a look outside for me.", sky: "mild" }
+              : { says: "I'm Hue. Tell me your city and I'll watch the weather for you.", sky: "mild" },
+            ...rotate(aboutClothes(owned, diary, day, turn), turn),
+            { says: "Tell me what you wear and what you don't. That's how I learn your taste.", sky: "warm" },
+          ]} />
         </section>
 
         {last && (
@@ -192,7 +201,7 @@ export default async function Today() {
             <Swatches pieces={chosen} />
             <div className="reward">
               <h2>{reward.fact}</h2>
-              <Progress {...reward} />
+              <div className="perch"><Mascot sky="mild" tint={worth ? worth.hex ?? COLORS[worth.color].hex : undefined} /><Progress {...reward} /></div>
               <ShareOutfit><Mascot sky={skyOf(weather)} wears={tip?.wears} /></ShareOutfit>
             </div>
             <Look title="You're wearing" garments={chosen} long={long} real={worn} actions={<ActionButton className="button quiet" action={clearOutfit.bind(null, day)}>Choose something else</ActionButton>}>
@@ -201,7 +210,7 @@ export default async function Today() {
               <section className="extra" aria-labelledby="extra">
                 <h2 id="extra">{instead ? "Or try it with" : "Finish it with"} {oneOf(extra.name)}</h2>
                 <p className="soft">{instead ? `In place of your ${inSentence(instead.name)}.` : "The one thing this outfit is missing."} <Link href="/shop">More ideas</Link></p>
-                <Suspense fallback={<ul className="products one waiting" aria-label="Loading a product"><li className="tile product"><span className="art" /></li></ul>}>
+                <Suspense fallback={<OneWaiting />}>
                   <Products gap={extra} profile={profile} checker={ai ? user.id : null} limit={1} round={Math.floor(turn / extras.length)} />
                 </Suspense>
               </section>

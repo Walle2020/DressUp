@@ -1,5 +1,5 @@
-import type { ReactNode } from "react";
 import type { Sky, Wearable } from "@/lib/stylist/brief";
+import { skinFrom } from "@/lib/tint";
 
 /** Skin, shade and light for each kind of day. */
 const SKINS: Record<Sky, [skin: string, shade: string, light: string]> = {
@@ -11,9 +11,9 @@ const SKINS: Record<Sky, [skin: string, shade: string, light: string]> = {
   hot: ["#e2694a", "#b84a2f", "#f8b595"],
 };
 
-/** Hue, the chameleon: sits on a clothes rail, takes the colour of the day's weather and wears what it recommends. */
-export function Mascot({ sky, wears = [] }: { sky: Sky; wears?: Wearable[] }) {
-  const [skin, shade, light] = SKINS[sky];
+/** Hue, the chameleon: sits on a clothes rail, takes the colour of the day's weather, or of a garment, and wears what it recommends. */
+export function Mascot({ sky, tint, wears = [] }: { sky: Sky; tint?: string; wears?: Wearable[] }) {
+  const [skin, shade, light] = tint ? skinFrom(tint) : SKINS[sky];
   const has = (w: Wearable) => wears.includes(w);
   const foot = (x: number, far?: boolean) => has("gloves")
     ? <g key={x}><path d={`M${x - 7} 97 q-1 12 7 12 q8 0 7 -12 z`} fill={far ? "#c98a12" : "#eeb02f"} /><rect x={x - 7.500} y="94" width="15" height="5" rx="2.500" fill="#fff4d8" /></g>
@@ -52,7 +52,7 @@ export function Mascot({ sky, wears = [] }: { sky: Sky; wears?: Wearable[] }) {
       <path d="M124 68 C132 71 142 69 149 62" fill="none" stroke={shade} strokeWidth="2.600" strokeLinecap="round" />
       <circle cx="151" cy="55" r="1.300" fill={shade} />
       <circle cx="130" cy="53" r="11.500" fill={shade} /><circle cx="130" cy="53" r="9.500" fill={light} />
-      <g className="eye"><circle cx="132" cy="53" r="5.600" fill="#fff" /><circle cx="133.300" cy="53" r="3.500" fill="#16121a" /><circle cx="134.600" cy="51.600" r="1.200" fill="#fff" /></g>
+      <g className="eye"><circle cx="132" cy="53" r="5.600" fill="#fff" /><g className="pupil"><circle cx="133.300" cy="53" r="3.500" fill="#16121a" /><circle cx="134.600" cy="51.600" r="1.200" fill="#fff" /></g></g>
       {has("sunglasses") && <g><path d="M118 49 L104 46" stroke="#16121a" strokeWidth="3" strokeLinecap="round" /><path d="M117 46 h28 q1 17 -13 17 q-15 0 -15 -17 z" fill="#16121a" /><path d="M122 49 l8 0 l-6 8 z" fill="#fff" opacity="0.3" /></g>}
       {has("hat") && (
         <g>
@@ -65,15 +65,5 @@ export function Mascot({ sky, wears = [] }: { sky: Sky; wears?: Wearable[] }) {
       {has("bag") && <g><path d="M70 52 q16 -16 30 0" fill="none" stroke="#3b0d1c" strokeWidth="3" /><rect x="64" y="58" width="36" height="24" rx="6" fill="#3b0d1c" /><path d="M64 67 h36" stroke="#fff" strokeOpacity="0.45" strokeWidth="1.500" /></g>}
       </g>
     </svg>
-  );
-}
-
-/** A friendly word at the top of the day. */
-export function Tip({ sky, wears, children }: { sky: Sky; wears?: Wearable[]; children: ReactNode }) {
-  return (
-    <aside className="tip" aria-label="Tip from Hue">
-      <p>{children}</p>
-      <Mascot sky={sky} wears={wears} />
-    </aside>
   );
 }

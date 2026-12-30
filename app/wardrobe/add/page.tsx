@@ -10,6 +10,9 @@ import { composioConfigured } from "@/lib/composio";
 import { getGarments, getProfile } from "@/lib/data";
 import { canUseAi, googleConfigured, missingGoogle } from "@/lib/env";
 import { googleConnected } from "@/lib/google";
+import { Hue } from "@/components/hue";
+import { spoken } from "@/lib/stylist/remarks";
+import { COLORS } from "@/lib/wardrobe";
 
 export default async function Add({ searchParams }: { searchParams: Promise<{ google?: string | string[] }> }) {
   const { google } = await searchParams;
@@ -21,13 +24,22 @@ export default async function Add({ searchParams }: { searchParams: Promise<{ go
     googleConfigured && !guest && googleConnected("gmail"), getGarments(user.id), getProfile(user.id),
   ]);
   const found = garments.filter((g) => g.status === "review");
+  const newest = found.at(-1);
   const first = !garments.some((g) => g.status === "owned" && g.source !== "sample");
   const checked = mailCheckedAt && new Intl.DateTimeFormat("en", { timeZone: timezone, dateStyle: "medium", timeStyle: "short" }).format(mailCheckedAt);
   // The layout starts the first check by itself.
   const starting = connected && ai && mailAuto && !mailCheckedAt;
   return (
     <div className="wide page">
-      <h1>{first ? "Let's build your wardrobe" : "Add clothes"}</h1>
+      <div className="meet">
+        <h1>{first ? "Let's build your wardrobe" : "Add clothes"}</h1>
+        <Hue lines={[
+          newest ? { says: `I've found ${found.length} ${found.length === 1 ? "piece" : "pieces"} so far. I like your ${spoken(newest)}.`, tint: newest.hex ?? COLORS[newest.color].hex }
+            : { says: first ? "Show me what you own and I'll do the sorting." : "Something new? Show me.", sky: "mild" },
+          { says: "One garment laid flat gives me the cleanest picture.", sky: "warm" },
+          { says: "Shoes are the easiest thing to miss. You can tick yours at the bottom of this page.", sky: "cold" },
+        ]} />
+      </div>
       <ConnectionResult outcome={google} />
 
       <ol className="steps">

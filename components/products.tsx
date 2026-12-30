@@ -33,3 +33,6 @@ export async function Products({ gap, profile, checker, limit, round }: { gap: {
     </ul>
   );
 }
+
+/** Holds the place of a single product. */
+export const OneWaiting = () => <ul className="products one waiting" aria-label="Loading a product"><li className="tile product"><span className="art" /></li></ul>;

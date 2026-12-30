@@ -7,6 +7,9 @@ import { requireUser } from "@/lib/auth";
 import { getGarments, uncut } from "@/lib/data";
 import { bucketsOf } from "@/lib/buckets";
 import { format } from "@/lib/dates";
+import { Hue } from "@/components/hue";
+import { spoken } from "@/lib/stylist/remarks";
+import { COLORS } from "@/lib/wardrobe";
 
 export default async function Review() {
   const user = await requireUser();
@@ -15,15 +18,25 @@ export default async function Review() {
   const back = waiting.filter((g) => g.returnedOn);
   const returns = back.length;
   const groups = [...(returns ? [{ key: "back", title: "Probably sent back", items: back }] : []), ...bucketsOf(waiting.filter((g) => !g.returnedOn), "type")];
+  const star = waiting.find((g) => !g.returnedOn) ?? waiting[0];
   const on = (day: string) => format(day, { day: "numeric", month: "short", year: "numeric" });
   return (
     <div className="wide page">
       <Cutouts items={uncut(waiting)} />
-      <h1>Here&apos;s your wardrobe</h1>
-      <p className="lead">
-        {waiting.length} {waiting.length === 1 ? "piece" : "pieces"}, sorted by type. Tap anything that isn&apos;t yours any more to leave it out.
-        {returns > 0 && ` ${returns === 1 ? "One looks" : `${returns} look`} returned, so ${returns === 1 ? "it is" : "they are"} already left out.`}
-      </p>
+      <div className="meet">
+        <div>
+          <h1>Here&apos;s your wardrobe</h1>
+          <p className="lead">
+            {waiting.length} {waiting.length === 1 ? "piece" : "pieces"}, sorted by type. Tap anything that isn&apos;t yours any more to leave it out.
+            {returns > 0 && ` ${returns === 1 ? "One looks" : `${returns} look`} returned, so ${returns === 1 ? "it is" : "they are"} already left out.`}
+          </p>
+        </div>
+        <Hue lines={[
+          returns ? { says: `I left out ${returns === 1 ? "one that looks" : `${returns} that look`} returned. Did I get that right?`, sky: "mild" } : { says: "Have a look through. You know your clothes better than I do.", sky: "mild" },
+          { says: `I like your ${spoken(star)}. Good choice.`, tint: star.hex ?? COLORS[star.color].hex },
+          { says: "Leave out what you never wear. I'll only suggest what stays.", sky: "warm" },
+        ]} />
+      </div>
       <PickForm action={finishReview} field="keep" kind="review">
         {groups.map(({ key, title, items }) => (
           <section key={key} className="section">
