@@ -11,7 +11,7 @@ import { isDay, isTimezone } from "@/lib/dates";
 import { BASICS } from "@/lib/basics";
 import { getDb, schema } from "@/lib/db";
 import type { Garment, Profile } from "@/lib/db/schema";
-import { doubles, swap } from "@/lib/doubles";
+import { doubles, repeats, swap } from "@/lib/doubles";
 import { canUseAi } from "@/lib/env";
 import { extractFromReceipt } from "@/lib/extract";
 import { saveImport } from "@/lib/importer";
@@ -21,6 +21,7 @@ import { beginConnection, deleteUser, disconnect } from "@/lib/connections";
 import { OVER, useQuota } from "@/lib/quota";
 import { isAgeRange, isSpend, isStyle, told } from "@/lib/person";
 import { SAMPLE } from "@/lib/sample";
+import { emailCode } from "@/lib/sign-in-code";
 import { STAPLES } from "@/lib/stylist/gaps";
 import { isFelt } from "@/lib/stylist/learn";
 import { findPlace } from "@/lib/stylist/weather";
@@ -31,7 +32,7 @@ const { garment, profile, verdict, wear } = schema;
 type NewGarment = typeof garment.$inferInsert;
 
 const refresh = () => revalidatePath("/", "layout");
-const AI_OFF = "Sign in with Google to read receipts and photos. You can still add clothes by hand.";
+const AI_OFF = "Sign in to read receipts and photos. You can still add clothes by hand.";
 export async function loadSample() {
   const user = await requireUser();
   const db = await getDb();
@@ -59,6 +60,12 @@ export async function clearSample() {
   const user = await requireUser();
   await (await getDb()).delete(garment).where(and(eq(garment.userId, user.id), eq(garment.source, "sample")));
   refresh();
+}
+
+/** Sends a sign-in code. Returns an error to show, or null when it is on its way. */
+export async function sendCode(email: string): Promise<string | null> {
+  const h = await headers();
+  return emailCode(String(email), h.get("x-real-ip") ?? h.get("x-forwarded-for")?.split(",")[0].trim() ?? "unknown");
 }
 
 export async function setTimezone(timezone: string) {
@@ -185,32 +192,40 @@ export async function removeGarment(id: string) {
   redirect("/wardrobe");
 }
 
-/** Settles the imports that were on screen: ticked ones are kept, the rest removed. */
-/** Two entries turned out to be one garment. The one that knows more stays and takes over what the other had. */
-export async function joinGarments(pieceId: string, keptId: string) {
-  const user = await requireUser();
-  const mine = (id: string) => and(eq(garment.id, id), eq(garment.userId, user.id));
+type Tx = Parameters<Parameters<Awaited<ReturnType<typeof getDb>>["transaction"]>[0]>[0];
+
+/** Two pieces turn out to be one. Keeps `keptId`, with whatever the other one knew. */
+async function join(tx: Tx, userId: string, pieceId: string, keptId: string, sure: boolean) {
+  const mine = (id: string) => and(eq(garment.id, id), eq(garment.userId, userId));
   if (pieceId === keptId) return;
-  await (await getDb()).transaction(async (tx) => {
-    const [piece] = await tx.select().from(garment).where(mine(String(pieceId)));
-    const [kept] = await tx.select().from(garment).where(mine(String(keptId)));
-    if (!piece || !kept) return;
-    await tx.update(garment).set({
-      seen: kept.seen + piece.seen,
-      status: [piece.status, kept.status].includes("owned") ? "owned" : kept.status,
-      brand: kept.brand ?? piece.brand,
-      apart: [...new Set([...kept.apart, ...piece.apart])],
-      ...(!kept.imageUrl && piece.imageUrl && { imageUrl: piece.imageUrl, cutout: piece.cutout }),
-    }).where(mine(kept.id));
-    // Days it was worn, and outfits turned down, now count for the one that stays.
-    for (const w of await tx.select().from(wear).where(eq(wear.userId, user.id))) {
-      if (w.garmentIds.includes(piece.id)) await tx.update(wear).set({ garmentIds: swap(w.garmentIds, piece.id, kept.id) }).where(and(eq(wear.userId, user.id), eq(wear.day, w.day)));
+  const [piece] = await tx.select().from(garment).where(mine(pieceId));
+  const [kept] = await tx.select().from(garment).where(mine(keptId));
+  if (!piece || !kept) return;
+  // When DressUp only thinks they are the same, a picture has to match in type and color too.
+  const picture = !kept.imageUrl && piece.imageUrl && (sure || (piece.kind === kept.kind && piece.color === kept.color));
+  await tx.update(garment).set({
+    seen: kept.seen + piece.seen,
+    status: [piece.status, kept.status].includes("owned") ? "owned" : kept.status,
+    brand: kept.brand ?? piece.brand,
+    apart: [...new Set([...kept.apart, ...piece.apart])],
+    ...(picture && { imageUrl: piece.imageUrl, cutout: piece.cutout }),
+  }).where(mine(kept.id));
+  // Days it was worn, and outfits turned down, now count for the one that stays.
+  if (piece.status === "owned") {
+    for (const w of await tx.select().from(wear).where(eq(wear.userId, userId))) {
+      if (w.garmentIds.includes(piece.id)) await tx.update(wear).set({ garmentIds: swap(w.garmentIds, piece.id, kept.id) }).where(and(eq(wear.userId, userId), eq(wear.day, w.day)));
     }
-    for (const v of await tx.select().from(verdict).where(eq(verdict.userId, user.id))) {
+    for (const v of await tx.select().from(verdict).where(eq(verdict.userId, userId))) {
       if (v.garmentIds.includes(piece.id)) await tx.update(verdict).set({ garmentIds: swap(v.garmentIds, piece.id, kept.id), garmentId: v.garmentId === piece.id ? kept.id : v.garmentId }).where(eq(verdict.id, v.id));
     }
-    await tx.delete(garment).where(mine(piece.id));
-  });
+  }
+  await tx.delete(garment).where(mine(piece.id));
+}
+
+/** The owner says two pieces are one. */
+export async function joinGarments(pieceId: string, keptId: string) {
+  const user = await requireUser();
+  await (await getDb()).transaction((tx) => join(tx, user.id, String(pieceId), String(keptId), true));
   refresh();
 }
 
@@ -226,23 +241,50 @@ export async function keepBoth(pieceId: string) {
   refresh();
 }
 
-export async function finishReview(form: FormData) {
-  const user = await requireUser();
-  const shown = form.getAll("shown").map(String);
-  const keep = form.getAll("keep").map(String).filter((id) => shown.includes(id));
-  if (!shown.length) return;
-  const waiting = and(eq(garment.userId, user.id), eq(garment.status, "review"));
-  const first = !(await getGarments(user.id)).some((g) => g.status === "owned" && g.source !== "sample");
+/** Settles waiting pieces. Those in `keep` are saved, repeats among the rest join what they repeat, and the others go. */
+async function settle(userId: string, all: Garment[], shown: string[], keep: string[]) {
+  const waiting = and(eq(garment.userId, userId), eq(garment.status, "review"));
+  const first = !all.some((g) => g.status === "owned" && g.source !== "sample");
+  const same = repeats(all).filter((r) => shown.includes(r.extra.id));
   await (await getDb()).transaction(async (tx) => {
+    const into = new Map<string, string>();
+    const now = (id: string): string => (into.has(id) ? now(into.get(id)!) : id);
+    for (const { extra, from, into: kept } of same) {
+      if (keep.includes(extra.id)) {
+        // Saved after all, so it is not asked about again.
+        const others = doubles(all, all.length).flatMap((d) => (d.piece.id === extra.id ? d.candidates : d.candidates.some((c) => c.id === extra.id) ? [d.piece] : []));
+        await tx.update(garment).set({ apart: [...new Set([...extra.apart, ...others.map((g) => g.id)])] }).where(and(waiting, eq(garment.id, extra.id)));
+        continue;
+      }
+      const target = now(kept.id);
+      await join(tx, userId, from.id, target, false);
+      into.set(from.id, target);
+    }
     // Imports that arrived after the page was opened are not in `shown`, so they stay for next time.
     await tx.delete(garment).where(and(waiting, inArray(garment.id, shown), keep.length ? notInArray(garment.id, keep) : undefined));
     if (keep.length) await tx.update(garment).set({ status: "owned" }).where(and(waiting, inArray(garment.id, keep)));
     // The example clothes have done their job once someone has their own.
-    if (keep.length) await tx.delete(garment).where(and(eq(garment.userId, user.id), eq(garment.source, "sample")));
+    if (keep.length) await tx.delete(garment).where(and(eq(garment.userId, userId), eq(garment.source, "sample")));
   });
   refresh();
   // The first time, go straight to what it was all for.
   redirect(first && keep.length ? "/today" : "/wardrobe");
+}
+
+export async function finishReview(form: FormData) {
+  const user = await requireUser();
+  const shown = form.getAll("shown").map(String);
+  const keep = form.getAll("keep").map(String).filter((id) => shown.includes(id));
+  if (shown.length) await settle(user.id, await getGarments(user.id), shown, keep);
+}
+
+/** Saves everything new in one tap, leaving out repeats and likely returns. */
+export async function acceptNew() {
+  const user = await requireUser();
+  const all = await getGarments(user.id);
+  const again = new Set(repeats(all).map((r) => r.extra.id));
+  const waiting = all.filter((g) => g.status === "review");
+  if (waiting.length) await settle(user.id, all, waiting.map((g) => g.id), waiting.filter((g) => !again.has(g.id) && !g.returnedOn).map((g) => g.id));
 }
 
 export async function addBasics(form: FormData) {

@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { GoogleButton, ReceiptImport } from "@/components/client";
+import { SignInWays } from "@/components/sign-in";
 import { AccessNote, ConnectionResult } from "@/components/connection";
 import { GarmentArt } from "@/components/garment-art";
 import { GarmentFields } from "@/components/garment-fields";
@@ -9,11 +10,13 @@ import { requireUser } from "@/lib/auth";
 import { basicsFor } from "@/lib/basics";
 import { composioConfigured } from "@/lib/composio";
 import { getGarments, getProfile } from "@/lib/data";
-import { canUseAi, googleConfigured, missingGoogle } from "@/lib/env";
-import { googleConnected } from "@/lib/google";
+import { canUseAi, googleConfigured, mailer, missingGoogle } from "@/lib/env";
+import { googleConnected, hasGoogle } from "@/lib/google";
 import { Hue } from "@/components/hue";
 import { spoken } from "@/lib/stylist/remarks";
 import { COLORS } from "@/lib/wardrobe";
+
+const NoGoogle = () => <p className="error">Google sign-in is not set up on this site. Its owner needs to add {missingGoogle.map((m, i) => <span key={m}>{i > 0 && " and "}<code>{m}</code></span>)} in the Vercel project settings, then redeploy.</p>;
 
 export default async function Add({ searchParams }: { searchParams: Promise<{ google?: string | string[] }> }) {
   const { google } = await searchParams;
@@ -21,8 +24,8 @@ export default async function Add({ searchParams }: { searchParams: Promise<{ go
   const composio = composioConfigured();
   const ai = canUseAi(user);
   const guest = Boolean(user.isAnonymous);
-  const [connected, garments, { mailAuto, mailCheckedAt, timezone, shopFor }] = await Promise.all([
-    googleConfigured && !guest && googleConnected("gmail"), getGarments(user.id), getProfile(user.id),
+  const [connected, member, garments, { mailAuto, mailCheckedAt, timezone, shopFor }] = await Promise.all([
+    googleConfigured && !guest && googleConnected("gmail"), !guest && hasGoogle(user.id), getGarments(user.id), getProfile(user.id),
   ]);
   const found = garments.filter((g) => g.status === "review");
   const newest = found.at(-1);
@@ -34,6 +37,29 @@ export default async function Add({ searchParams }: { searchParams: Promise<{ go
   const nothing = Boolean(connected && mailCheckedAt) && !garments.some((g) => g.source === "gmail");
   const basics = basicsFor(shopFor).map(([, items]) => items);
   const peek = [basics[0][0], basics[1][0], basics[2][0], basics[0][5]].filter((b) => b);
+  // Someone who signed in with another email starts with photos. Gmail is there if they shop with it.
+  const elsewhere = !guest && !member;
+  const orders = (
+    <li key="orders">
+      <h2>{elsewhere ? "Order emails in Gmail" : "Your order emails"}</h2>
+      {guest ? (
+        <>
+          <p>Sign in, and DressUp finds the clothes in your order emails.</p>
+          {googleConfigured || mailer.ready
+            ? <SignInWays google={googleConfigured} composio={composio} email={mailer.ready} label={googleConfigured ? "Sign in with Google" : "Sign in"} />
+            : <NoGoogle />}
+        </>
+      ) : !googleConfigured ? <NoGoogle />
+        : connected ? <MailStep checked={checked} starting={starting} composio={composio} nothing={nothing} seed={Math.random()} />
+        : (
+          <>
+            <p>{elsewhere ? "Only if you shop with a Gmail address. Otherwise, skip this." : `DressUp reads three years of orders and returns, and keeps the clothes, not the emails.${composio ? "" : " If Google shows a box beside Gmail, tick it."}`}</p>
+            <GoogleButton mode="connect" composio={composio}>Connect Gmail</GoogleButton>
+            {composio && <AccessNote app="Gmail" />}
+          </>
+        )}
+    </li>
+  );
   return (
     <div className="wide page">
       <div className="meet">
@@ -48,18 +74,7 @@ export default async function Add({ searchParams }: { searchParams: Promise<{ go
       <ConnectionResult outcome={google} />
 
       <ol className="steps">
-        <li>
-          <h2>Your order emails</h2>
-          {!googleConfigured ? <p className="error">Google sign-in is not set up on this site. Its owner needs to add {missingGoogle.map((m, i) => <span key={m}>{i > 0 && " and "}<code>{m}</code></span>)} in the Vercel project settings, then redeploy.</p>
-            : connected ? <MailStep checked={checked} starting={starting} composio={composio} nothing={nothing} seed={Math.random()} />
-            : (
-              <>
-                <p>DressUp reads three years of orders and returns, and keeps the clothes, not the emails.{!guest && !composio && " If Google shows a box beside Gmail, tick it."}</p>
-                <GoogleButton mode={guest ? "sign-in" : "connect"} composio={composio}>{guest ? "Sign in with Google" : "Connect Gmail"}</GoogleButton>
-                {composio && !guest && <AccessNote app="Gmail" />}
-              </>
-            )}
-        </li>
+        {!elsewhere && orders}
         <li id="photos">
           <h2>Your photos</h2>
           {!ai ? <p className="soft">{guest ? "Next, once you have signed in." : "Reading photos is not available for this account."}</p> : (
@@ -81,6 +96,7 @@ export default async function Add({ searchParams }: { searchParams: Promise<{ go
           </Link>
           <Link className="button quiet" href="/wardrobe/basics">Tick what I own</Link>
         </li>
+        {elsewhere && orders}
       </ol>
 
       {found.length > 0 && (

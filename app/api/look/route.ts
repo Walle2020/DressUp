@@ -13,7 +13,7 @@ const reply = (body: LookResult, status = 200) => Response.json(body, { status }
 export async function POST(request: Request) {
   if (!picturesOn()) return reply({ error: "Realistic pictures are switched off." }, 404);
   const user = await currentUser();
-  if (!user || !canUseAi(user)) return reply({ error: "Sign in with Google to see realistic pictures." }, 403);
+  if (!user || !canUseAi(user)) return reply({ error: "Sign in to see realistic pictures." }, 403);
   const ids: unknown = await request.json().catch(() => null);
   if (!Array.isArray(ids) || !ids.length || ids.length > 8 || !ids.every((id) => typeof id === "string")) return reply({ error: "That outfit could not be read." }, 400);
   const { shopFor } = await getProfile(user.id);

@@ -36,6 +36,12 @@ async function token(): Promise<string> {
   throw new GoogleAccessError("Google is not connected");
 }
 
+/** Whether someone signs in with Google. Those who don't are never sent there without asking for it. */
+export async function hasGoogle(userId: string): Promise<boolean> {
+  const rows = await (await getDb()).select({ id: account.id }).from(account).where(and(eq(account.userId, userId), eq(account.providerId, "google")));
+  return rows.length > 0;
+}
+
 /** Whether DressUp can read this service for the signed-in person. */
 export async function googleConnected(app: GoogleApp): Promise<boolean> {
   if (composioConfigured()) {

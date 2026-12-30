@@ -1,7 +1,7 @@
 import { Cutouts } from "@/components/cutouts";
 import Link from "next/link";
 import { after } from "next/server";
-import { clearSample } from "../actions";
+import { acceptNew, clearSample } from "../actions";
 import { ActionButton } from "@/components/client";
 import { Dresser } from "@/components/dresser";
 import { Hue } from "@/components/hue";
@@ -17,7 +17,7 @@ import { weatherFor } from "@/lib/stylist/weather";
 import { turnOf } from "@/lib/turn";
 import { canTryOn } from "@/lib/zones";
 import { bucketsOf, isView, VIEWS, type View } from "@/lib/buckets";
-import { doubles, waitingDoubles } from "@/lib/doubles";
+import { doubles, repeats } from "@/lib/doubles";
 import { slotOf, type Slot } from "@/lib/wardrobe";
 
 /** What outfits are waiting for, most blocking first. */
@@ -34,7 +34,9 @@ export default async function Wardrobe({ searchParams }: { searchParams: Promise
   const user = await requireUser();
   const [garments, wears, profile, query] = await Promise.all([getGarments(user.id), getWears(user.id, "2000-01-01"), getProfile(user.id), searchParams]);
   after(() => matchShades(user.id, garments));
-  const waiting = garments.filter((g) => g.status === "review").length;
+  const again = new Set(repeats(garments).map((r) => r.extra.id));
+  const waiting = garments.filter((g) => g.status === "review");
+  const fresh = waiting.filter((g) => !g.returnedOn && !again.has(g.id)).length;
   const owned = garments.filter((g) => g.status === "owned");
   const count = (slot: Slot) => owned.filter((g) => g.everyday && slotOf(g) === slot).length;
   const day = today(profile.timezone);
@@ -43,7 +45,6 @@ export default async function Wardrobe({ searchParams }: { searchParams: Promise
   const by = isView(query.by) ? query.by : wearable.length ? null : "type";
   const sections = by ? bucketsOf(owned, by) : [];
   const twice = doubles(owned).length;
-  const unsure = waiting ? waitingDoubles(garments).length : 0;
   const missing = owned.length > 0 ? thin(count) : null;
   const times = new Map<string, number>();
   for (const w of wears) for (const id of w.garmentIds) times.set(id, (times.get(id) ?? 0) + 1);
@@ -67,11 +68,15 @@ export default async function Wardrobe({ searchParams }: { searchParams: Promise
         <Link className="button" href="/wardrobe/add">Add clothes</Link>
       </div>
 
-      {waiting > 0 && <div className="banner"><p><strong>{waiting} {waiting === 1 ? "item is" : "items are"} waiting for you.</strong> {unsure ? `${unsure === 1 ? "One" : unsure} may already be in your wardrobe, so DressUp will ask.` : "None looks like something you already have."} Outfits use only what you confirm.</p><Link className="button" href="/wardrobe/review">Review</Link></div>}
-      {twice > 0 && !waiting && <div className="banner"><p>{twice === 1 ? "One piece" : `${twice} pieces`} may be in here twice, such as once from a receipt and once from a photo.</p><Link className="button quiet" href="/wardrobe/doubles">Take a look</Link></div>}
+      {waiting.length > 0 && (
+        <div className="banner">
+          <p><strong>{fresh ? `${fresh} new ${fresh === 1 ? "piece" : "pieces"} found.` : "Nothing new in what I found."}</strong>{again.size > 0 && ` ${again.size} you already have ${again.size === 1 ? "is" : "are"} left out.`}</p>
+          <div className="row"><ActionButton action={acceptNew}>{fresh ? (fresh === 1 ? "Add it" : `Add all ${fresh}`) : "Clear"}</ActionButton><Link className="link" href="/wardrobe/review">Look first</Link></div>
+        </div>
+      )}
       {missing && <div className="banner"><p>{missing}</p><Link className="button quiet" href="/wardrobe/basics">Tick your basics</Link></div>}
 
-      {!owned.length && !waiting && (
+      {!owned.length && !waiting.length && (
         <div className="empty">
           <h2>Nothing here yet</h2>
           <p>Connect Gmail and your orders appear by themselves. Photos and a tick list fill the gaps.</p>
@@ -106,6 +111,7 @@ export default async function Wardrobe({ searchParams }: { searchParams: Promise
         </section>
       ))}
 
+      {twice > 0 && <p className="section"><Link className="link" href="/wardrobe/doubles">{twice === 1 ? "One piece may be" : `${twice} pieces may be`} in here twice</Link></p>}
       {owned.some((g) => g.source === "sample") && (
         <p className="section"><ActionButton className="button quiet" action={clearSample} confirm="Remove all the example clothes? Anything you added stays.">Remove the example clothes</ActionButton></p>
       )}

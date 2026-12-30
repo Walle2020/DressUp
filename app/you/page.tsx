@@ -3,12 +3,13 @@ import { disconnectGoogle, setMailAuto } from "../actions";
 import { ActionButton, DeleteAccount, GoogleButton, SettingsForm, SignOut } from "@/components/client";
 import { ProfileFields } from "@/components/profile-fields";
 import { Hue } from "@/components/hue";
+import { SignInWays } from "@/components/sign-in";
 import { requireUser } from "@/lib/auth";
 import { AccessNote, ConnectionResult } from "@/components/connection";
 import { composioConfigured } from "@/lib/composio";
 import { getGarments, getProfile } from "@/lib/data";
 import { getToKnow } from "@/lib/profile-guess";
-import { googleConfigured } from "@/lib/env";
+import { googleConfigured, mailer } from "@/lib/env";
 import { googleConnected } from "@/lib/google";
 
 export default async function You({ searchParams }: { searchParams: Promise<{ google?: string | string[] }> }) {
@@ -39,9 +40,8 @@ export default async function You({ searchParams }: { searchParams: Promise<{ go
         <h2>Account</h2>
         <p>{user.isAnonymous ? "You are using a guest account that lives in this browser. If you sign out, you can't get back to it." : `Signed in as ${user.email}.${composio ? "" : ` Gmail is ${connected ? "connected" : "not connected"}. Calendar is ${calendar ? "connected" : "not connected, so meetings are not counted"}.`}`}</p>
         <div className="row">
-          {googleConfigured && (user.isAnonymous
-            ? <GoogleButton mode="sign-in" composio={composio}>Sign in with Google</GoogleButton>
-            : !composio && <>{!connected && <GoogleButton mode="connect" composio={false}>Connect Gmail</GoogleButton>}{!calendar && <GoogleButton mode="connect" composio={false} app="googlecalendar">Connect Calendar</GoogleButton>}</>)}
+          {user.isAnonymous && <SignInWays google={googleConfigured} composio={composio} email={mailer.ready} label={googleConfigured ? "Sign in with Google" : "Sign in"} />}
+          {signedIn && (!composio && <>{!connected && <GoogleButton mode="connect" composio={false}>Connect Gmail</GoogleButton>}{!calendar && <GoogleButton mode="connect" composio={false} app="googlecalendar">Connect Calendar</GoogleButton>}</>)}
           <SignOut />
         </div>
         {composio && signedIn && ([["gmail", "Gmail", connected], ["googlecalendar", "Calendar", calendar]] as const).map(([app, name, on]) => (

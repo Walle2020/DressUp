@@ -32,7 +32,7 @@ export function PhoneLink() {
   return (
     <div className="scan" role="status">
       <svg viewBox={`0 0 ${code.side} ${code.side}`} shapeRendering="crispEdges" role="img" aria-label="Code that opens DressUp on your phone"><path d={code.path} /></svg>
-      <p>Point your phone&apos;s camera at this and sign in with the same Google account. What it finds shows up here.</p>
+      <p>Point your phone&apos;s camera at this and sign in the same way. What it finds shows up here.</p>
     </div>
   );
 }

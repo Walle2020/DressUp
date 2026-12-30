@@ -61,6 +61,13 @@ export const verification = pgTable("verification", {
   updatedAt,
 }, (t) => [index("verification_identifier_idx").on(t.identifier)]);
 
+/** When sign-in codes were asked for, by scrambled address. Cleared after a day. */
+export const codeRequest = pgTable("code_request", {
+  id: integer().primaryKey().generatedAlwaysAsIdentity(),
+  key: text().notNull(),
+  at: timestamp({ withTimezone: true }).notNull().defaultNow(),
+}, (t) => [index("code_request_key_idx").on(t.key, t.at)]);
+
 // DressUp tables.
 
 /** Gmail and Calendar accounts held by Composio. Google tokens are never stored here. */

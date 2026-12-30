@@ -35,35 +35,6 @@ export function ShopLink({ href, kind, shop, promoted, children }: { href: strin
   return <a className="tile product" href={href} target="_blank" rel="sponsored noopener" onClick={count} onAuxClick={count}>{children}</a>;
 }
 
-export function SignIn({ google, composio, guest, example }: { google: boolean; composio: boolean; guest: boolean; example: boolean }) {
-  const router = useRouter();
-  const [error, setError] = useState<string>();
-  const [pending, start] = useTransition();
-  const trySample = () => start(async () => {
-    // Someone who has seen the example already has a guest account.
-    const { error } = guest ? { error: null } : await authClient.signIn.anonymous();
-    if (error) {
-      return setError(error.status === 429 ? "Too many tries at once. Wait ten seconds, then try again." : "The example could not start. Reload the page and try again.");
-    }
-    await loadSample();
-    router.push("/today");
-  });
-  return (
-    <div>
-      <div className="row">
-        {google && <GoogleButton mode="sign-in" composio={composio}>Build my wardrobe</GoogleButton>}
-        {example && <button type="button" className={google ? "link" : "button"} onClick={trySample} disabled={pending} aria-busy={pending}>See an example</button>}
-      </div>
-      {error && <p className="error" role="alert">{error}</p>}
-      {google && (
-        <p className="small">
-          {composio ? "Starts with your Google account." : "Google will ask to share your email. DressUp only reads messages about clothes you ordered or returned."}{" "}
-          <Link href="/privacy">How DressUp uses your information</Link>
-        </p>
-      )}
-    </div>
-  );
-}
 
 /** Asked on Today, where it makes the difference. */
 export function CityForm() {
@@ -157,16 +128,18 @@ function Result({ result }: { result?: ImportResult }) {
 /** Ticked tiles with a running count on the button. `label` gets the ticked and unticked numbers. */
 export function PickForm({ action, field, kind, children }: { action: (form: FormData) => Promise<void>; field: string; kind: "review" | "basics"; children: ReactNode }) {
   const ref = useRef<HTMLFormElement>(null);
-  const [counts, setCounts] = useState<[on: number, off: number]>();
+  // What was already left out is not counted: nobody decided that here.
+  const [counts, setCounts] = useState<[on: number, off: number, offered: number]>();
   const count = () => {
     const boxes = [...ref.current!.querySelectorAll<HTMLInputElement>(`input[name="${field}"]:not(:disabled)`)];
     const on = boxes.filter((b) => b.checked).length;
-    setCounts([on, boxes.length - on]);
+    const offered = boxes.filter((b) => b.defaultChecked);
+    setCounts([on, offered.filter((b) => !b.checked).length, offered.length]);
   };
   useEffect(count, [children, field]);
-  const [on, off] = counts ?? [0, 0];
+  const [on, off, offered] = counts ?? [0, 0, 0];
   const label = kind === "basics" ? (on ? `Add ${on} to my wardrobe` : "Tick what you own")
-    : !on ? "None of these are mine" : `Save ${on} ${on === 1 ? "piece" : "pieces"}${off ? `, leave out ${off}` : ""}`;
+    : !on ? (offered ? "None of these are mine" : "Done") : `Save ${on} ${on === 1 ? "piece" : "pieces"}${off ? `, leave out ${off}` : ""}`;
   return (
     <form ref={ref} action={action} onChange={count} className={kind}>
       {children}

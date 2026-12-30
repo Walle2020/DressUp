@@ -1,15 +1,16 @@
 import { redirect } from "next/navigation";
 import Link from "next/link";
-import { SignIn, SignOut } from "@/components/client";
+import { SignOut } from "@/components/client";
 import { Figure } from "@/components/figure";
 import { GarmentArt } from "@/components/garment-art";
 import { Hue } from "@/components/hue";
 import { Rail } from "@/components/rail";
+import { SignIn } from "@/components/sign-in";
 import { currentUser } from "@/lib/auth";
 import { composioConfigured } from "@/lib/composio";
 import { getGarments, hasWardrobe } from "@/lib/data";
-import { googleConfigured, missingSetup } from "@/lib/env";
-import { googleConnected } from "@/lib/google";
+import { googleConfigured, mailer, missingSetup } from "@/lib/env";
+import { googleConnected, hasGoogle } from "@/lib/google";
 import { SAMPLE } from "@/lib/sample";
 import { signInError } from "@/lib/sign-in-error";
 
@@ -32,14 +33,14 @@ export default async function Welcome({ searchParams }: { searchParams: Promise<
   const member = user && !user.isAnonymous ? user : null;
   const found = member ? (await getGarments(member.id)).filter((g) => g.status === "review").length : 0;
   // Someone signed in without Gmail goes through Google again, which is where they allow it.
-  const ready = member && (found > 0 || !googleConfigured || (await googleConnected("gmail")));
+  const ready = member && (found > 0 || !googleConfigured || !(await hasGoogle(member.id)) || (await googleConnected("gmail")));
   const failed = missing.length ? null : await signInError((await searchParams).error);
   const start = missing.length ? (
     <p>One step left to set up this site: in the Vercel project settings, add {missing.map((m, i) => <span key={m}>{i > 0 && " and "}<code>{m}</code></span>)}, then redeploy.</p>
   ) : (
     <div>
       {ready ? <Link className="button" href={found ? "/wardrobe/review" : "/wardrobe/add"}>{found ? `See the ${found} ${found === 1 ? "piece" : "pieces"} found so far` : "Build my wardrobe"}</Link>
-        : <SignIn google={googleConfigured} composio={composioConfigured()} guest={Boolean(user)} example={!member} />}
+        : <SignIn google={googleConfigured} composio={composioConfigured()} email={mailer.ready && !member} guest={Boolean(user)} example={!member} />}
       {member && <p className="small">Signed in as {member.email}. <SignOut className="link" /></p>}
     </div>
   );

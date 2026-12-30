@@ -4,13 +4,14 @@ import { betterAuth } from "better-auth";
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
 import { nextCookies } from "better-auth/next-js";
 import { anonymous } from "better-auth/plugins/anonymous";
+import { emailOTP } from "better-auth/plugins/email-otp";
 import { and, eq, ne } from "drizzle-orm";
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { cache } from "react";
 import { getDb, schema } from "./db";
 import { composioConfigured } from "./composio";
-import { googleClient, googleConfigured, missingSetup } from "./env";
+import { googleClient, googleConfigured, mailer, missingSetup } from "./env";
 
 async function create() {
   const db = await getDb();
@@ -33,7 +34,27 @@ async function create() {
     // The landing page says what went wrong.
     onAPIError: { errorURL: "/welcome" },
     // Google tokens can read mail, so they are never stored in plain text.
-    account: { encryptOAuthTokens: true, additionalFields: { granted: { type: "string", required: false } } },
+    account: {
+      encryptOAuthTokens: true, additionalFields: { granted: { type: "string", required: false } },
+      // Someone who signed in with an iCloud address may still have their orders in Gmail.
+      accountLinking: { allowDifferentEmails: true },
+    },
+    databaseHooks: {
+      account: {
+        create: {
+          // One Google account each, so there is never a doubt about whose mail is read.
+          before: async (account) => {
+            if (account.providerId !== "google") return;
+            const [other] = await db.select({ id: schema.account.id }).from(schema.account)
+              .where(and(eq(schema.account.userId, account.userId), eq(schema.account.providerId, "google")));
+            if (other) return false;
+          },
+        },
+      },
+    },
+    // Codes are sent by lib/sign-in-code.ts, which limits them. The plugin's other uses are not needed.
+    disabledPaths: ["send-verification-otp", "check-verification-otp", "verify-email", "request-password-reset", "reset-password", "request-email-change", "change-email"]
+      .map((path) => `/email-otp/${path}`).concat("/forget-password/email-otp", ...(mailer.ready ? [] : ["/sign-in/email-otp"])),
     plugins: [
       anonymous({
         // Someone who tried the sample first keeps what they added themselves.
@@ -43,6 +64,10 @@ async function create() {
             .set({ userId: newUser.user.id })
             .where(and(eq(schema.garment.userId, anonymousUser.user.id), ne(schema.garment.source, "sample")));
         },
+      }),
+      emailOTP({
+        expiresIn: 600, storeOTP: "hashed", rateLimit: { window: 60, max: 6 },
+        sendVerificationOTP: async () => { throw new Error("Codes are sent by lib/sign-in-code.ts"); },
       }),
       nextCookies(),
     ],

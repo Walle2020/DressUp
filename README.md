@@ -24,7 +24,7 @@ Open http://localhost:3000 and choose **See an example**. No accounts or keys ar
    | `ANTHROPIC_API_KEY` | Your Claude API key |
    | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | From **Connect Google** |
 
-   Anyone who signs in with Google can use AI, which is billed to your key. Guests cannot. Each person can have 1,000 emails and 1,000 photos read per calendar month (`lib/quota.ts`). Set a monthly spend limit in the Claude Console too, since the number of people is not limited.
+   Anyone who signs in can use AI, which is billed to your key. Guests cannot. Each person can have 1,000 emails and 1,000 photos read per calendar month (`lib/quota.ts`). Set a monthly spend limit in the Claude Console too, since the number of people is not limited.
 
    To earn from the Shop page, also add the `SHOPIFY_` values described under **Earn from the Shop page**.
 
@@ -45,6 +45,16 @@ Preview deployments run migrations too, so give them their own database branch i
 Signing in asks for Gmail in the same step, and the scan starts as soon as the person is back. Calendar is optional, under You.
 
 While the consent screen is in Testing, only listed test users can connect, and Google asks them to reconnect every seven days. Opening Gmail access to the public requires Google's restricted-scope review, which includes a security assessment.
+
+## Sign in without Google
+
+People with iCloud, Outlook or any other address can sign in with a six-digit code sent by email. "Use another email" appears once this is set up.
+
+1. Create a [Resend](https://resend.com) account and verify a domain you own there. A `vercel.app` address cannot send email.
+2. Create an API key that can only send, and add it to Vercel as `RESEND_API_KEY`.
+3. Set `EMAIL_FROM` to an address at that domain, such as `DressUp <hello@yourdomain.com>`, then redeploy.
+
+Each address can ask for 5 codes an hour, and each network for 15 (`lib/sign-in-code.ts`). A code works for 10 minutes and 3 tries. These accounts start with photos and the tick list, and can still connect a Gmail address, which may differ from the one they signed in with.
 
 ## Connect Gmail through Composio
 

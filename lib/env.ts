@@ -9,6 +9,10 @@ export const googleClient = { clientId: pasted(process.env.GOOGLE_CLIENT_ID), cl
 export const missingGoogle = ["GOOGLE_CLIENT_ID", "GOOGLE_CLIENT_SECRET"].filter((name) => !pasted(process.env[name]));
 export const googleConfigured = !missingGoogle.length;
 
+/** Sends sign-in codes. Without both settings, signing in by email is not offered. */
+const [key, from] = [pasted(process.env.RESEND_API_KEY), pasted(process.env.EMAIL_FROM)];
+export const mailer = { key, from, ready: Boolean(key && from) };
+
 /** What a Vercel deployment still needs before it can start. Local development needs nothing. */
 export function missingSetup(): string[] {
   if (!process.env.VERCEL) return [];
@@ -17,7 +21,7 @@ export function missingSetup(): string[] {
 
 const aiConfigured = Boolean(process.env.ANTHROPIC_API_KEY || process.env.AI_GATEWAY_API_KEY || process.env.VERCEL);
 
-/** AI calls cost the deployment's owner money, so on a public deployment they need a Google sign-in, not a guest account. */
+/** AI calls cost the deployment's owner money, so on a public deployment they need a proven email address, not a guest account. */
 export function canUseAi(user: { emailVerified: boolean; isAnonymous?: boolean | null }): boolean {
   if (!aiConfigured) return false;
   if (!process.env.VERCEL) return true;

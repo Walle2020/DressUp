@@ -1,0 +1,100 @@
+"use client";
+
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { useRef, useState, useTransition, type ReactNode } from "react";
+import { loadSample, sendCode } from "@/app/actions";
+import { GoogleButton } from "@/components/client";
+import { authClient } from "@/lib/auth-client";
+
+/** One main way in. Google when it is set up, with an emailed code for everyone else. */
+export function SignInWays({ google, composio, email, label, children }: { google: boolean; composio: boolean; email: boolean; label: string; children?: ReactNode }) {
+  const [other, setOther] = useState(false);
+  if (other) return <EmailCode back={() => setOther(false)} />;
+  return (
+    <div className="row">
+      {google && <GoogleButton mode="sign-in" composio={composio}>{label}</GoogleButton>}
+      {email && <button type="button" className={google ? "link" : "button"} onClick={() => setOther(true)}>{google ? "Use another email" : label}</button>}
+      {children}
+    </div>
+  );
+}
+
+/** The landing page's ways in: their own wardrobe first, the example second. */
+export function SignIn({ google, composio, email, guest, example }: { google: boolean; composio: boolean; email: boolean; guest: boolean; example: boolean }) {
+  const router = useRouter();
+  const [error, setError] = useState<string>();
+  const [pending, start] = useTransition();
+  const trySample = () => start(async () => {
+    // Someone who has seen the example already has a guest account.
+    const { error } = guest ? { error: null } : await authClient.signIn.anonymous();
+    if (error) {
+      return setError(error.status === 429 ? "Too many tries at once. Wait ten seconds, then try again." : "The example could not start. Reload the page and try again.");
+    }
+    await loadSample();
+    router.push("/today");
+  });
+  return (
+    <div>
+      <SignInWays google={google} composio={composio} email={email} label="Build my wardrobe">
+        {example && <button type="button" className={google || email ? "link" : "button"} onClick={trySample} disabled={pending} aria-busy={pending}>See an example</button>}
+      </SignInWays>
+      {error && <p className="error" role="alert">{error}</p>}
+      {google && <p className="small">{composio ? "" : "From your emails, DressUp only reads clothes you ordered or returned. "}<Link href="/privacy">Privacy</Link></p>}
+    </div>
+  );
+}
+
+function EmailCode({ back }: { back: () => void }) {
+  const [email, setEmail] = useState("");
+  const [sent, setSent] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [pending, start] = useTransition();
+  const code = useRef<HTMLInputElement>(null);
+
+  const send = () => start(async () => {
+    const problem = await sendCode(email).catch(() => "The code could not be sent. Try again in a minute.");
+    setError(problem);
+    if (!problem) setSent(true);
+  });
+  const enter = (otp: string) => start(async () => {
+    const { error } = await authClient.signIn.emailOtp({ email: email.trim(), otp });
+    if (!error) {
+      // Today sends anyone without clothes to build their wardrobe. Other pages carry on where they were.
+      if (window.location.pathname === "/welcome") window.location.assign("/today");
+      else window.location.reload();
+      return;
+    }
+    setError(error.status === 429 ? "Too many tries at once. Wait a minute, then try again."
+      : error.code === "OTP_EXPIRED" || error.code === "TOO_MANY_ATTEMPTS" ? "That code no longer works. Send a new one."
+      : error.status >= 500 || !error.status ? "That did not go through. Try again." : "That code isn't right. Check the latest email.");
+    if (code.current) { code.current.value = ""; code.current.focus(); }
+  });
+
+  return (
+    <form className="code" aria-busy={pending} onSubmit={(e) => {
+      e.preventDefault();
+      if (!sent) send();
+      else if (code.current) enter(code.current.value.replace(/\D/g, ""));
+    }}>
+      {sent ? (
+        <label className="field">Enter the code sent to {email.trim()}
+          <input
+            key="code" ref={code} autoFocus required inputMode="numeric" autoComplete="one-time-code" pattern="\s*(\d\s*){6}" title="The six digits from the email" readOnly={pending}
+            onChange={(e) => { const digits = e.target.value.replace(/\D/g, ""); if (digits.length === 6 && !pending) enter(digits); }}
+          />
+        </label>
+      ) : (
+        <label className="field">Your email
+          <input key="email" type="email" autoFocus required autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} />
+        </label>
+      )}
+      <div className="row">
+        <button className="button" disabled={pending}>{sent ? "Continue" : "Email me a code"}</button>
+        {sent && <button type="button" className="link" disabled={pending} onClick={send}>Send again</button>}
+        <button type="button" className="link" disabled={pending} onClick={() => { setError(null); if (sent) setSent(false); else back(); }}>Back</button>
+      </div>
+      {error && <p className="error" role="alert">{error}</p>}
+    </form>
+  );
+}
