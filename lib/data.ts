@@ -2,6 +2,7 @@ import "server-only";
 import { and, asc, eq, getTableColumns, gte, ne, sql } from "drizzle-orm";
 import { getDb, schema } from "./db";
 import type { Profile } from "./db/schema";
+import { slotOf, type Kind } from "./wardrobe";
 
 const { garment, profile, verdict, wear } = schema;
 
@@ -20,8 +21,8 @@ const listed = {
 };
 
 /** Pictures from the owner's photos that still show whoever was wearing the clothes. */
-export const uncut = (garments: { id: string; imageUrl: string | null; cutout: string | null; pattern: string }[]) =>
-  garments.flatMap((g) => (g.cutout === null && g.imageUrl?.startsWith("/api/picture/") ? [{ id: g.id, src: g.imageUrl, plain: g.pattern === "plain" }] : []));
+export const uncut = (garments: { id: string; imageUrl: string | null; cutout: string | null; pattern: string; kind: Kind }[]) =>
+  garments.flatMap((g) => (g.cutout === null && g.imageUrl?.startsWith("/api/picture/") ? [{ id: g.id, src: g.imageUrl, plain: g.pattern === "plain", worn: slotOf(g) === "bottom" ? ("bottom" as const) : ("top" as const) }] : []));
 
 export async function getGarments(userId: string) {
   const db = await getDb();

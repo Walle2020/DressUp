@@ -54,13 +54,106 @@ function blur(v: Float32Array, w: number, h: number, r: number): Float32Array {
   return pass(pass(v, 1, w, h, w), w, h, w, 1);
 }
 
+/** Where a hand or another garment is in front of this one, so cloth must carry on behind it. Bare background is never marked: that is where the garment ends. */
+function covered(shape: Uint8Array, inFront: Uint8Array, w: number, h: number, worn: Worn): Uint8Array {
+  const n = w * h;
+  const sides = new Uint8Array(n); // 1 left, 2 right, 4 above, 8 below
+  for (let y = 0; y < h; y++) {
+    for (let x = 0, met = 0; x < w; x++) { const i = y * w + x; if (shape[i]) met = 1; else sides[i] |= met; }
+    for (let x = w - 1, met = 0; x >= 0; x--) { const i = y * w + x; if (shape[i]) met = 2; else sides[i] |= met; }
+  }
+  for (let x = 0; x < w; x++) {
+    for (let y = 0, met = 0; y < h; y++) { const i = y * w + x; if (shape[i]) met = 4; else sides[i] |= met; }
+    for (let y = h - 1, met = 0; y >= 0; y--) { const i = y * w + x; if (shape[i]) met = 8; else sides[i] |= met; }
+  }
+  // A neck has cloth on three sides but none above, and the legs under a pair of shorts have none below. Neither is a gap.
+  const must = worn === "bottom" ? 8 : 4;
+  const hidden = new Uint8Array(n);
+  for (let i = 0; i < n; i++) {
+    const around = (sides[i] & 1) + ((sides[i] >> 1) & 1) + ((sides[i] >> 2) & 1) + (sides[i] >> 3);
+    hidden[i] = !shape[i] && inFront[i] && sides[i] & must && around >= 3 ? 1 : 0;
+  }
+  return hidden;
+}
+
+/** Paints cloth over the hidden parts, carrying colour in from the cloth around them, with the same grain. */
+function mend(rgba: Uint8ClampedArray, cloth: Uint8Array, hidden: Uint8Array, w: number, h: number, r: number) {
+  const n = w * h;
+  // The rim of a hand is part hand, so colour is taken from a little further in.
+  const near = blur(Float32Array.from(hidden), w, h, r * 2);
+  const from = new Float32Array(n);
+  for (let i = 0; i < n; i++) from[i] = cloth[i] && near[i] < 0.004 ? 1 : 0;
+  const todo: number[] = [];
+  for (let i = 0; i < n; i++) if (hidden[i] || (cloth[i] && near[i] >= 0.004)) todo.push(i);
+  const left = new Set(todo);
+  const paint = new Float32Array(n * 3);
+  for (let size = r * 2; left.size && size < Math.max(w, h); size *= 2) {
+    const soft = (v: Float32Array) => blur(blur(v, w, h, size), w, h, size);
+    const weight = soft(from);
+    const channels = [0, 1, 2].map((c) => soft(from.map((v, i) => v * rgba[i * 4 + c])));
+    for (const i of left) if (weight[i] > 0.06) { for (let c = 0; c < 3; c++) paint[i * 3 + c] = channels[c][i] / weight[i]; left.delete(i); }
+  }
+  // Each step above reaches a little further in, which leaves rings. Smooth them together.
+  const mine = new Float32Array(n);
+  for (const i of todo) mine[i] = left.has(i) ? 0 : 1;
+  const share = blur(mine, w, h, r * 2);
+  const smooth = [0, 1, 2].map((c) => blur(mine.map((v, i) => v * paint[i * 3 + c]), w, h, r * 2));
+  for (const i of todo) {
+    if (!mine[i]) continue;
+    // Grain borrowed from the cloth at the same height keeps the patch from looking airbrushed.
+    const grain = (((i * 7919) % 101) / 101 - 0.5) * 5;
+    for (let c = 0; c < 3; c++) rgba[i * 4 + c] = smooth[c][i] / share[i] + grain;
+  }
+}
+
+/** Whether what is left would pass for the garment laid out on its own: nothing cut off, lopsided, ragged, or joined to the next garment. */
+function isWhole(rgba: Uint8ClampedArray, shape: Uint8Array, w: number, h: number, painted: number): boolean {
+  let [x1, y1, x2, y2] = [w, h, -1, -1];
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) if (shape[y * w + x]) { x1 = Math.min(x1, x); x2 = Math.max(x2, x); y1 = Math.min(y1, y); y2 = Math.max(y2, y); }
+  const [bw, bh] = [x2 - x1 + 1, y2 - y1 + 1];
+  const area = shape.reduce((sum, v) => sum + v, 0);
+
+  // Running along the edge of the picture means the rest of it is outside.
+  const along = (count: number, at: (k: number) => number) => { let on = 0; for (let k = 0; k < count; k++) on += shape[at(k)]; return on / count; };
+  const cropped = Math.max(along(w, (x) => 2 * w + x), along(w, (x) => (h - 3) * w + x), along(h, (y) => y * w + 2), along(h, (y) => y * w + w - 3));
+
+  // The best match with its own mirror image.
+  let mirror = 0;
+  for (let shift = -0.08; shift <= 0.081; shift += 0.02) {
+    const middle = x1 + x2 + Math.round(shift * bw);
+    let same = 0;
+    for (let y = y1; y <= y2; y++) for (let x = x1; x <= x2; x++) { const o = middle - x; if (shape[y * w + x] && o >= 0 && o < w && shape[y * w + o]) same++; }
+    mirror = Math.max(mirror, same / (2 * area - same));
+  }
+
+  // Bites and spikes disappear when a shape is averaged over a wide square, so a clean outline barely changes.
+  const wide = blur(blur(Float32Array.from(shape), w, h, Math.round(bw * 0.045)), w, h, Math.round(bw * 0.045));
+  let changed = 0;
+  for (let i = 0; i < shape.length; i++) if (shape[i] !== (wide[i] > 0.5 ? 1 : 0)) changed++;
+
+  // A band near the top or bottom in another colour belongs to the next garment.
+  const bands = Array.from({ length: 12 }, () => [0, 0, 0, 0]);
+  for (let y = y1; y <= y2; y += 2) for (let x = x1; x <= x2; x += 2) {
+    const i = y * w + x;
+    if (!shape[i]) continue;
+    const [band, c] = [bands[Math.floor(((y - y1) / bh) * 12)], toLab(rgba[i * 4], rgba[i * 4 + 1], rgba[i * 4 + 2])];
+    band[0] += c[0]; band[1] += c[1]; band[2] += c[2]; band[3]++;
+  }
+  const shades = bands.filter((b) => b[3]).map((b) => [b[0] / b[3], b[1] / b[3], b[2] / b[3]]);
+  const usual = [0, 1, 2].map((c) => shades.map((b) => b[c]).sort((a, b) => a - b)[shades.length >> 1]);
+  const odd = Math.max(...shades.map((b) => apart(b, usual)));
+  return painted < 0.08 && cropped < 0.12 && mirror > 0.85 && changed / area < 0.035 && odd < 12;
+}
+
+export type Worn = "top" | "bottom";
 export interface Cut { alpha: Uint8ClampedArray; box: { x: number; y: number; width: number; height: number } }
 
 /**
  * `clothes` is how sure the model is, from 0 to 1, that each pixel is clothing: anyone's, and any garment.
- * The garment asked for fills the middle of the crop. Null when what is left is not worth showing.
+ * `inFront` is the same for skin, which is where hands hide the cloth. Those parts are painted over in `rgba`.
+ * The garment asked for fills the middle of the crop. Null unless the result looks like a whole garment.
  */
-export function cutGarment(rgba: Uint8ClampedArray, clothes: Float32Array, w: number, h: number, plain: boolean): Cut | null {
+export function cutGarment(rgba: Uint8ClampedArray, clothes: Float32Array, skin: Float32Array, w: number, h: number, plain: boolean, worn: Worn): Cut | null {
   const n = w * h;
   const sure = new Uint8Array(n);
   for (let i = 0; i < n; i++) sure[i] = clothes[i] > 0.5 ? 1 : 0;
@@ -129,6 +222,23 @@ export function cutGarment(rgba: Uint8ClampedArray, clothes: Float32Array, w: nu
   for (let i = 0; i < n; i++) empty[i] = shape[i] ? 0 : 1;
   for (let i = 0; i < n; i++) if (empty[i] && !outside[i] && (i < w || i >= n - w || i % w === 0 || i % w === w - 1)) flood(empty, w, h, outside, i);
   for (let i = 0; i < n; i++) if (!outside[i] && sure[i]) shape[i] = 1;
+
+  const inFront = new Uint8Array(n);
+  for (let i = 0; i < n; i++) inFront[i] = !shape[i] && (skin[i] > 0.4 || sure[i]) ? 1 : 0;
+  const hidden = covered(shape, inFront, w, h, worn);
+  const visible = shape.reduce((sum, v) => sum + v, 0);
+  const gone = hidden.reduce((sum, v) => sum + v, 0);
+  // Slivers left between a hand and the cloth go too.
+  const joined = blur(Float32Array.from(shape, (v, i) => (v || hidden[i] ? 1 : 0)), w, h, reach).map((v) => (v > 0.02 ? 1 : 0));
+  const closed = blur(Float32Array.from(joined), w, h, reach);
+  const near = blur(Float32Array.from(hidden), w, h, reach * 2);
+  for (let i = 0; i < n; i++) if (!shape[i] && closed[i] > 0.98 && near[i] > 0.02) hidden[i] = 1;
+  if (gone) mend(rgba, shape, hidden, w, h, r);
+  for (let i = 0; i < n; i++) if (hidden[i]) shape[i] = 1;
+  // Points sticking out, such as the tip of a jacket hanging over a waistband.
+  const calm = blur(blur(Float32Array.from(shape), w, h, reach * 2), w, h, reach * 2);
+  for (let i = 0; i < n; i++) if (calm[i] < 0.36) shape[i] = 0;
+  if (!isWhole(rgba, shape, w, h, gone / (visible + gone))) return null;
 
   const soft = blur(Float32Array.from(shape), w, h, 1);
   const alpha = new Uint8ClampedArray(n);

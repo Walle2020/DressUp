@@ -17,7 +17,7 @@ const FORMS: [AccessoryForm, RegExp][] = [
   ["belt", /\bbelts?\b/i],
   ["bowtie", /\bbow[- ]?ties?\b/i],
   ["necktie", /\b(?:neck)?ties?\b(?!-)/i],
-  ["watch", /\bwatch(?:es)?\b/i],
+  ["watch", /(?:\b|smart|wrist|stop)watch(?:es)?\b|\b(?:fitness|activity) (?:tracker|band)\b|\bfitbit\b/i],
   ["wallet", /wallet|billfold|card ?(?:holder|case)|money clip/i],
   ["necklace", /necklace|pendant|\bchain\b/i],
   ["bracelet", /bracelet|bangle/i],

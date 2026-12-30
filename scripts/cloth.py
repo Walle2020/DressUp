@@ -22,7 +22,7 @@ for kind, block in re.findall(r"^  (\w+): \{\n(.*?)^  \},", source, re.S | re.M)
 
 KNIT, DENIM, PADDED = {"sweater", "cardigan", "beanie", "scarf"}, {"jeans"}, {"snow"}
 LEATHER = {"shoes", "boots", "sandals", "accessory", "sneakers", "slippers", "cap", "hat", "gloves", "belt", "necktie", "bowtie", "wallet", "backpack", "tote", "tag"}
-SOFT = {"tshirt", "polo", "hoodie", "blouse", "dress", "skirt"}
+SOFT = {"joggers", "tshirt", "polo", "hoodie", "blouse", "dress", "skirt"}
 
 
 def svg(d, how):

@@ -3,12 +3,12 @@
 import { useRouter } from "next/navigation";
 import { useEffect, useSyncExternalStore } from "react";
 import { HueAtWork } from "@/components/working";
-import { cutGarment } from "@/lib/cutout";
+import { cutGarment, type Worn } from "@/lib/cutout";
 
-export interface Uncut { id: string; src: string; plain: boolean }
+export interface Uncut { id: string; src: string; plain: boolean; worn: Worn }
 
 const MODEL = "https://storage.googleapis.com/mediapipe-models/image_segmenter/selfie_multiclass_256x256/float32/1/selfie_multiclass_256x256.tflite";
-const CLOTHES = 4; // Its groups are background, hair, body, face, clothes and other.
+const [SKIN, CLOTHES] = [2, 4]; // Its groups are background, hair, body, face, clothes and other.
 const queue: Uncut[] = [];
 const seen = new Set<string>();
 let busy = false;
@@ -26,7 +26,7 @@ async function loadSegmenter() {
   );
 }
 
-async function cut(segmenter: Awaited<ReturnType<typeof loadSegmenter>>, { src, plain }: Uncut): Promise<Blob | null> {
+async function cut(segmenter: Awaited<ReturnType<typeof loadSegmenter>>, { src, plain, worn }: Uncut): Promise<Blob | null> {
   const image = new Image();
   image.src = src;
   await image.decode();
@@ -35,11 +35,13 @@ async function cut(segmenter: Awaited<ReturnType<typeof loadSegmenter>>, { src, 
   const context = canvas.getContext("2d", { willReadFrequently: true })!;
   context.drawImage(image, 0, 0);
   const result = segmenter.segment(canvas);
-  const mask = result.confidenceMasks?.[CLOTHES];
-  const clothes = mask && mask.width === w && mask.height === h ? mask.getAsFloat32Array().slice() : null;
+  const [skin, clothes] = [SKIN, CLOTHES].map((group) => {
+    const mask = result.confidenceMasks?.[group];
+    return mask && mask.width === w && mask.height === h ? mask.getAsFloat32Array().slice() : null;
+  });
   result.close();
   const pixels = context.getImageData(0, 0, w, h);
-  const found = clothes && cutGarment(pixels.data, clothes, w, h, plain);
+  const found = clothes && skin && cutGarment(pixels.data, clothes, skin, w, h, plain, worn);
   if (!found) return null;
   for (let i = 0; i < w * h; i++) pixels.data[i * 4 + 3] = found.alpha[i];
   const { box } = found;
@@ -66,7 +68,7 @@ async function work(): Promise<number> {
   return saved;
 }
 
-/** Lifts garments out of the owner's photos, on their own device, and saves the result. Until then, and wherever it fails, they see a drawing. */
+/** Lifts garments out of the owner's photos, on their own device, and saves the result. Until then, and whenever the result is not a whole garment, they see a drawing. */
 export function Cutouts({ items, quiet }: { items: Uncut[]; quiet?: boolean }) {
   const router = useRouter();
   const waiting = useSyncExternalStore(subscribe, () => left, () => 0);

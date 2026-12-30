@@ -132,6 +132,15 @@ const DRAWINGS: Record<Kind, Drawing> = {
   },
 };
 
+// Sweatpants gather at the ankle and tie at the waist, and have none of the creases of dress trousers.
+const JOGGERS: Record<"joggers", Drawing> = {
+  joggers: {
+    body: "M30 8 L70 8 C71.500 8 72.500 9 72.700 10.500 C76 34 77 60 74.500 84 C73.500 94 72 100 71.500 105 L71.500 114 C71.500 115.500 70.500 116.500 69 116.500 L59 116.500 C57.500 116.500 56.500 115.500 56.500 114 L56.500 105 C54.500 84 52 62 50 44 C48 62 45.500 84 43.500 105 L43.500 114 C43.500 115.500 42.500 116.500 41 116.500 L31 116.500 C29.500 116.500 28.500 115.500 28.500 114 L28.500 105 C28 100 26.500 94 25.500 84 C23 60 24 34 27.300 10.500 C27.500 9 28.500 8 30 8 Z",
+    line: "M27 16.500 L73 16.500 M32 9 L32 16 M37 9 L37 16 M42 9 L42 16 M58 9 L58 16 M63 9 L63 16 M68 9 L68 16 M50 16.500 L50 44 M47.500 13 C46 20 45 26 46 31 M52.500 13 C54 19 55 24 54 28 M31 18 C30.500 26 28.500 32 25.500 37 M69 18 C69.500 26 71.500 32 74.500 37 M28.500 105.500 L43.500 105.500 M56.500 105.500 L71.500 105.500 M32.500 106 L32.500 116 M36 106 L36 116 M39.500 106 L39.500 116 M60.500 106 L60.500 116 M64 106 L64 116 M67.500 106 L67.500 116",
+  },
+};
+const isJoggers = ({ kind, name = "" }: { kind: Kind; name?: string }) => kind === "trousers" && /jogger|sweat ?pant|track ?pant|\bsweats\b/i.test(name);
+
 // What an accessory looks like depends on what it is. Its name decides, in lib/accessories.ts. The handbag is `accessory` above.
 const ACCESSORIES = {
   beanie: {
@@ -252,6 +261,21 @@ function Hard({ form, fill, name }: { form: AccessoryForm; fill: string; name: s
       </>
     );
   }
+  if (form === "watch" && /smart|apple|fitness|activity|fitbit|garmin/i.test(name)) {
+    return (
+      <>
+        <path d="M37 46 L40.500 9 C40.700 6.500 42 5 44.500 5 L55.500 5 C58 5 59.300 6.500 59.500 9 L63 46 Z M37 74 L40.500 111 C40.700 113.500 42 115 44.500 115 L55.500 115 C58 115 59.300 113.500 59.500 111 L63 74 Z" fill={fill} stroke="#000" strokeOpacity="0.2" strokeWidth="0.5" />
+        <path d="M43 12 L41 40 M43 108 L41 80" stroke="#fff" strokeOpacity="0.22" strokeWidth="1.4" strokeLinecap="round" />
+        <path d="M50 90 V90.1 M50 96 V96.1 M50 102 V102.1" stroke="#000" strokeOpacity="0.45" strokeWidth="2.4" strokeLinecap="round" />
+        <rect x="68" y="53" width="3.500" height="8" rx="1.700" fill="url(#metal-silver)" />
+        <rect x="31" y="38" width="38" height="44" rx="11" fill="#2c2d32" stroke="#6d7078" strokeWidth="1" />
+        <rect x="34" y="41" width="32" height="38" rx="8.500" fill="#08080a" />
+        <circle cx="50" cy="60" r="10.500" fill="none" stroke="#2f3a34" strokeWidth="3" />
+        <path d="M50 49.500 A10.500 10.500 0 1 1 40.500 64.500" fill="none" stroke="#7fd18b" strokeWidth="3" strokeLinecap="round" />
+        <path d="M36 50 C36 45 39 43 43 43 L52 43 L38 66 L36 66 Z" fill="#fff" opacity="0.09" />
+      </>
+    );
+  }
   if (form === "watch") {
     const strap = /steel|metal|bracelet|link/i.test(name) && !/strap|leather/i.test(name) ? `url(#${shine})` : fill;
     return (
@@ -276,8 +300,9 @@ function Drawing({ kind, color, hex, pattern = "plain", name = "" }: Shown) {
   const form = kind === "accessory" ? formOf(name) : null;
   const fill = hex ?? COLORS[color].hex;
   if (form && form !== "bag" && !(form in ACCESSORIES)) return <Hard form={form} fill={fill} name={name} />;
-  const cloth = form && form !== "bag" ? form : kind;
-  const { side, body, inside }: Drawing = form && form in ACCESSORIES ? ACCESSORIES[form as keyof typeof ACCESSORIES] : DRAWINGS[kind];
+  const joggers = isJoggers({ kind, name });
+  const cloth = joggers ? "joggers" : form && form !== "bag" ? form : kind;
+  const { side, body, inside }: Drawing = form && form in ACCESSORIES ? ACCESSORIES[form as keyof typeof ACCESSORIES] : joggers ? JOGGERS.joggers : DRAWINGS[kind];
   const dark = isDark(fill);
   const tone = dark ? "light" : "dark"; // of the print, so it shows up on the cloth
   const edge = { stroke: "#000", strokeOpacity: dark ? 0.3 : 0.14, strokeWidth: 0.4, strokeLinejoin: "round" as const };
