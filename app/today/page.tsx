@@ -1,7 +1,9 @@
 import Link from "next/link";
-import { chooseOutfit, clearOutfit, turnDown } from "../actions";
+import { clearOutfit, turnDown } from "../actions";
 import { after } from "next/server";
 import { ActionButton, CityForm, NotForMe, TimezoneSync } from "@/components/client";
+import { Diary, Progress, Swatches } from "@/components/diary";
+import { Dressed, WearButton } from "@/components/dressed";
 import { Look } from "@/components/look";
 import { Spin } from "@/components/spin";
 import { redirect } from "next/navigation";
@@ -18,6 +20,7 @@ import { RUNS_SHIFT } from "@/lib/person";
 import { headline, planOf, skyOf, takeAlong } from "@/lib/stylist/brief";
 import { choose, type Chosen } from "@/lib/stylist/choose";
 import { learn } from "@/lib/stylist/learn";
+import { lesson, payoff } from "@/lib/stylist/payoff";
 import { occasionFor, type CalendarEvent } from "@/lib/stylist/occasion";
 import { getForecast } from "@/lib/stylist/weather";
 import { matchShades } from "@/lib/shade";
@@ -46,12 +49,13 @@ export default async function Today() {
   // Someone new builds their wardrobe first, then sees it, then gets dressed.
   if (!owned.length) redirect(garments.length ? "/wardrobe/review" : "/wardrobe/add");
 
-  const [wears, verdicts, forecast, { events, note }] = await Promise.all([
-    getWears(user.id, addDays(day, -90)),
+  const [diary, verdicts, forecast, { events, note }] = await Promise.all([
+    getWears(user.id, "2000-01-01"),
     getVerdicts(user.id, addDays(day, -120)),
     profile.latitude != null && profile.longitude != null ? getForecast(profile.latitude, profile.longitude, profile.timezone) : null,
     calendar(day, profile.timezone),
   ]);
+  const wears = diary.filter((w) => w.day >= addDays(day, -90));
   const example = owned.every((g) => g.source === "sample");
   const waiting = garments.length - owned.length;
   const weather = forecast?.get(day);
@@ -74,6 +78,10 @@ export default async function Today() {
   const degrees = (c: number) => `${Math.round(profile.units === "F" ? c * 1.8 + 32 : c)}°`;
   const history = wears.map((w) => ({ daysAgo: daysBetween(w.day, day), garmentIds: w.garmentIds }));
   const chosen = (wears.find((w) => w.day === day)?.garmentIds ?? []).flatMap((id) => byId.get(id) ?? []);
+  const past = diary.filter((w) => w.day < day).sort((a, b) => (a.day < b.day ? 1 : -1)).slice(0, 12)
+    .map((w) => ({ day: w.day, pieces: w.garmentIds.flatMap((id) => byId.get(id) ?? []) })).filter((w) => w.pieces.length);
+  const reward = chosen.length > 0 && payoff(chosen, owned, diary, day);
+  const [turned] = verdicts.filter((v) => v.day === day).sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime());
   const tips = (pieces: Parameters<typeof takeAlong>[2]) => {
     const take = takeAlong(weather, occasion, pieces);
     return take.length > 0 && <p>Take {new Intl.ListFormat("en").format(take)}.</p>;
@@ -120,7 +128,7 @@ export default async function Today() {
           {options.map((o, i) => (
             <Look key={o.pieces.map((p) => p.id).join()} title={i ? "Or something different" : "Best for today"} garments={outfits[i]} long={long} real={real[i]} actions={
               <>
-                <ActionButton action={chooseOutfit.bind(null, day, o.pieces.map((p) => p.id))}>Wear this</ActionButton>
+                <WearButton day={day} ids={o.pieces.map((p) => p.id)} />
                 <NotForMe pieces={o.pieces.map(({ id, name }) => ({ id, name }))} action={turnDown.bind(null, day, occasion.key, o.pieces.map((p) => p.id))} />
               </>
             }>
@@ -154,16 +162,26 @@ export default async function Today() {
           {waiting > 0 && <p><Link href="/wardrobe/review">{waiting} new {waiting === 1 ? "piece is" : "pieces are"} waiting</Link> for you to look over.</p>}
         </section>
 
-        {chosen.length > 0 ? (
-          <div className="looks">
+        {reward ? (
+          <Dressed>
+            <Swatches pieces={chosen} />
+            <div className="reward">
+              <h2>{reward.fact}</h2>
+              <Progress {...reward} />
+            </div>
             <Look title="You're wearing" garments={chosen} long={long} real={worn} actions={<ActionButton className="button quiet" action={clearOutfit.bind(null, day)}>Choose something else</ActionButton>}>
               {tips(chosen)}
             </Look>
-          </div>
+            <Diary today={chosen} days={past} long={long} />
+          </Dressed>
         ) : (
-          <Suspense fallback={<div className="looks choosing" role="status"><p>Choosing from your {owned.length} pieces</p><div /><div /></div>}>
-            <Options />
-          </Suspense>
+          <>
+            {turned && <p className="note" role="status">{lesson(turned.reason, byId.get(turned.garmentId ?? "")?.name)}</p>}
+            <Suspense fallback={<div className="looks choosing" role="status"><p>Choosing from your {owned.length} pieces</p><div /><div /></div>}>
+              <Options />
+            </Suspense>
+            <Diary days={past} long={long} />
+          </>
         )}
       </div>
     </div>

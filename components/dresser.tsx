@@ -3,12 +3,12 @@
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useRef, useState, useTransition, type CSSProperties } from "react";
-import { chooseOutfit } from "@/app/actions";
 import type { Garment } from "@/lib/db/schema";
 import { bucketsOf } from "@/lib/buckets";
 import type { Kind, Slot } from "@/lib/wardrobe";
 import { canTryOn, kindsIn, offFor, plural, putOn, tapped, ZONE_KEYS, zoneOf, ZONES } from "@/lib/zones";
 import { Figure } from "./figure";
+import { wearToday } from "./dressed";
 import { GarmentArt } from "./garment-art";
 import { saveTone, TONE_KEYS, TONES, useTone } from "./tone";
 
@@ -77,7 +77,7 @@ export function Dresser({ garments, dressed, day, times, longHair }: { garments:
       <section className="rack" aria-label={ZONES[zone].title}>
         <div className="heading">
           <h2 aria-live="polite">{ZONES[zone].title} <small>{here.length}</small></h2>
-          <button type="button" className="button" disabled={saving || !worn.length} aria-busy={saving} onClick={() => save(async () => { await chooseOutfit(day, ids); router.push("/today"); })}>Wear this today</button>
+          <button type="button" className="button" disabled={saving || !worn.length} aria-busy={saving} onClick={() => save(async () => { await wearToday(day, ids); router.push("/today"); })}>Wear this today</button>
         </div>
         {kinds.length > 1 && (
           <div className="chips" role="group" aria-label="Kind">

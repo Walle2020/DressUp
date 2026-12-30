@@ -2,8 +2,8 @@
 
 import Link from "next/link";
 import { useEffect, useRef, useState, useTransition } from "react";
-import { chooseOutfit } from "@/app/actions";
 import { slotOf, type Piece, type Slot } from "@/lib/wardrobe";
+import { wearToday } from "./dressed";
 import { Figure } from "./figure";
 
 export type SpinPiece = Piece & { accent?: string | null };
@@ -64,7 +64,7 @@ export function Spin({ outfits, closet, day, long }: { outfits: string[][]; clos
             )}
           </div>
           <div className="row">
-            <button type="button" className="button" disabled={spinning || saving} aria-busy={saving} onClick={() => save(async () => { await chooseOutfit(day, shown.map((p) => p.id)); close(); })}>Wear this</button>
+            <button type="button" className="button" disabled={spinning || saving} aria-busy={saving} onClick={() => save(async () => { await wearToday(day, shown.map((p) => p.id)); close(); })}>Wear this</button>
             <button type="button" className="button quiet" disabled={spinning || saving} onClick={spin}>Spin again</button>
           </div>
         </div>
