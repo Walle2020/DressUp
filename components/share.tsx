@@ -145,7 +145,10 @@ export function ShareOutfit({ children }: { children: ReactNode }) {
 
   return (
     <>
-      <button type="button" className="button" onClick={() => { dialog.current?.showModal(); if (!card) void make(null); }}>Share my outfit</button>
+      <button type="button" className="button loud" onClick={() => { dialog.current?.showModal(); if (!card) void make(null); }}>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15V3.5M7.5 8 12 3.5 16.5 8M6 11.500H5V21h14v-9.500h-1" /></svg>
+        Share my outfit
+      </button>
       <div ref={hue} hidden>{children}</div>
       <dialog ref={dialog} className="share" aria-labelledby="share-title" onClick={(e) => { if (e.target === e.currentTarget) e.currentTarget.close(); }}>
         <div>

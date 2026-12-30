@@ -14,6 +14,8 @@ export interface Payoff {
 }
 
 export const inSentence = (name: string) => name[0].toLowerCase() + name.slice(1);
+/** "a navy blazer", "an olive field jacket", but plain "beige chinos". */
+export const oneOf = (name: string) => `${/[^s]s$/.test(name) ? "" : /^[aeiou]/i.test(name) ? "an " : "a "}${inSentence(name)}`;
 const list = (names: string[]) => new Intl.ListFormat("en").format(names);
 const SHARES = [[1, "all"], [0.75, "three quarters"], [0.5, "half"], [0.25, "a quarter"]] as const;
 

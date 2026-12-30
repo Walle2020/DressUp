@@ -3,7 +3,10 @@ import { SAMPLE } from "@/lib/sample";
 import { KINDS, slotOf, type Color, type Kind, type Piece } from "@/lib/wardrobe";
 import { headline, tipFor } from "./brief";
 import { explain, GOOD_ENOUGH, likeness, rankOutfits, scoreOutfit, suggest, surprises, targetWarmth, TOO_ALIKE } from "./engine";
-import { findGaps, taste, dealGaps, gapsOn } from "./gaps";
+import { findGaps, taste, dealGaps, extrasFor, gapsOn } from "./gaps";
+import { ideas } from "./ideas";
+import { oneOf } from "./payoff";
+import { deal } from "../turns";
 import { addDays } from "../dates";
 import { learn, type Turned } from "./learn";
 import { occasionFor } from "./occasion";
@@ -311,26 +314,78 @@ describe("how an outfit felt", () => {
 
 describe("the day's suggestions", () => {
   const ranked = (["coat", "shoes", "blazer", "coat", "boots", "polo", "jeans", "shoes", "sweater", "skirt", "shirt"] as const).map((kind, n) => ({ kind, n }));
-  const on = (day: string) => dealGaps(ranked, day);
-  it("changes completely from one day to the next, and holds still within a day", () => {
-    for (let d = 0; d < 10; d++) {
-      const [a, b] = [on(addDays("2026-12-30", d)), on(addDays("2026-12-30", d + 1))];
+  const on = (turn: number) => dealGaps(ranked, turn).gaps;
+  it("changes completely from one turn to the next, and holds still within one", () => {
+    for (let t = 0; t < 10; t++) {
+      const [a, b] = [on(t), on(t + 1)];
       expect(a).toHaveLength(3);
       expect(a.some((g) => b.includes(g))).toBe(false);
       expect(new Set(a.map((g) => g.kind)).size).toBe(3);
     }
-    expect(on("2026-12-30")).toEqual(on("2026-12-30"));
+    expect(on(4)).toEqual(on(4));
   });
-  it("gives every day one of the best", () => {
-    for (let d = 0; d < 3; d++) expect(on(addDays("2026-12-30", d))[0].n).toBeLessThan(4);
+  it("gives every turn one of the best", () => {
+    for (let t = 0; t < 3; t++) expect(on(t)[0].n).toBeLessThan(4);
   });
   it("copes with little or nothing to suggest", () => {
-    expect(dealGaps([], "2026-12-30")).toEqual([]);
-    expect(dealGaps(ranked.slice(0, 2), "2026-12-30")).toHaveLength(2);
+    expect(dealGaps([], 5)).toEqual({ gaps: [], round: 5 });
+    expect(dealGaps(ranked.slice(0, 2), 5).gaps).toHaveLength(2);
+    const four = ranked.slice(0, 3).concat(ranked[4]);
+    expect(dealGaps(four, 0).gaps.some((g) => dealGaps(four, 1).gaps.includes(g))).toBe(false);
+  });
+  it("moves on to other products once everything has been shown", () => {
+    expect([0, 1, 2, 3, 6].map((t) => dealGaps(ranked, t).round)).toEqual([0, 0, 0, 1, 2]);
+    expect([0, 1, 2].map((r) => deal([1, 2, 3, 4, 5], r, 2))).toEqual([[1, 2], [3, 4], [5, 1]]);
+    expect(deal([1, 2], 7, 4)).toEqual([2, 1]);
+    expect(deal([], 7, 4)).toEqual([]);
   });
   it("draws on more than a few ideas for an ordinary wardrobe", () => {
     const shopper = { workFormality: 3, shopFor: "men" as const, style: null, ageRange: null };
-    const seen = new Set(Array.from({ length: 7 }, (_, d) => gapsOn(addDays("2026-12-30", d), wardrobe, shopper)).flat().map((g) => g.name));
+    const seen = new Set(Array.from({ length: 7 }, (_, t) => gapsOn(t, wardrobe, shopper).gaps).flat().map((g) => g.name));
     expect(seen.size).toBeGreaterThanOrEqual(6);
+  });
+});
+
+describe("outfits on the figure", () => {
+  const key = (o: { pieces: Piece[] }) => o.pieces.map((p) => p.id).sort().join();
+  it("has plenty to turn through, each clearly unlike the last", () => {
+    for (const tempC of [0, 12, 27]) {
+      const all = ideas(wardrobe, { tempC, rain: false });
+      expect(all.length).toBeGreaterThanOrEqual(6);
+      expect(new Set(all.map(key)).size).toBe(all.length);
+      expect(likeness(all[0], all[1])).toBeLessThan(0.6);
+      for (const o of all) expect(o.pieces.map(slotOf)).toEqual(expect.arrayContaining(["bottom", "shoes"]));
+    }
+  });
+  it("still changes for a small wardrobe, and copes with none", () => {
+    const few = (["tshirt", "tshirt", "jeans", "sneakers"] as const).map((kind, i) => wardrobe.find((p) => p.kind === kind && (i !== 1 || p !== wardrobe.find((x) => x.kind === kind)))).filter((p) => p !== undefined);
+    expect(ideas(few, { tempC: 5, rain: true }).length).toBeGreaterThan(few.length > 3 ? 1 : 0);
+    expect(ideas([], { tempC: 5, rain: false })).toEqual([]);
+  });
+});
+
+describe("one thing to buy for an outfit", () => {
+  const shopper = { workFormality: 3, shopFor: "men" as const, style: null, ageRange: null };
+  const cold = { tempC: 3, rain: false, formality: 3 };
+  const [outfit] = suggest(wardrobe, cold);
+  it("names it as a person would", () => {
+    expect(["Navy blazer", "Olive field jacket", "Beige chinos", "Navy midi dress"].map(oneOf)).toEqual(["a navy blazer", "an olive field jacket", "beige chinos", "a navy midi dress"]);
+  });
+  it("finishes an outfit that lacks something for the day", () => {
+    const bare = outfit.pieces.filter((p) => slotOf(p) !== "outer");
+    const [first] = extrasFor(bare, bare, cold, shopper);
+    expect(slotOf(first)).toBe("outer");
+    expect(first.replaces).toBeNull();
+  });
+  it("never makes it worse, offers what is already owned, or picks for the wrong person", () => {
+    for (const ctx of [cold, { tempC: 28, rain: false, formality: 2 }, { tempC: 14, rain: true, formality: 4 }]) {
+      const { pieces } = suggest(wardrobe, ctx)[0];
+      for (const e of extrasFor(pieces, wardrobe, ctx, shopper, 9)) {
+        expect(["skirt", "dress", "blouse"]).not.toContain(e.kind);
+        expect(wardrobe.some((p) => p.kind === e.kind && p.color === e.color)).toBe(false);
+        if (e.replaces) expect(slotOf(pieces.find((p) => p.id === e.replaces)!)).toBe(slotOf(e));
+        if (ctx.tempC > 25) expect(["coat", "sweater", "hoodie"]).not.toContain(e.kind);
+      }
+    }
   });
 });

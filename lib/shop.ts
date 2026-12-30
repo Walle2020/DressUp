@@ -2,6 +2,7 @@ import "server-only";
 import type { Profile } from "./db/schema";
 import { spendOf, type SpendKey } from "./person";
 import type { Color, Kind } from "./wardrobe";
+import { deal } from "./turns";
 
 // Live products from Shopify's Global Catalog, which searches every Shopify shop. It needs no key.
 // Its rules: show results to shoppers only, keep prices ten minutes at most, use links unchanged.
@@ -180,8 +181,8 @@ export function pickProducts(found: CatalogProduct[], country: string, options: 
   return picked;
 }
 
-/** Returns null when the search is unavailable. `check` has a second opinion on what the rules let through. Nothing about the person is sent beyond department, country and price range. */
-export async function findProducts(want: { name: string; kind: Kind; color?: Color }, profile: Profile, options: { max?: number; sale?: boolean; limit?: number; check?: (found: Product[]) => Promise<Product[]> } = {}): Promise<Product[] | null> {
+/** Returns null when the search is unavailable. Each `round` shows the next few of what was found. `check` has a second opinion on what the rules let through. Nothing about the person is sent beyond department, country and price range. */
+export async function findProducts(want: { name: string; kind: Kind; color?: Color }, profile: Profile, options: { max?: number; sale?: boolean; limit?: number; round?: number; check?: (found: Product[]) => Promise<Product[]> } = {}): Promise<Product[] | null> {
   const country = profile.country ?? "US";
   const { shopFor } = profile;
   const filters = {
@@ -198,14 +199,14 @@ export async function findProducts(want: { name: string; kind: Kind; color?: Col
   const query = shopFor === "all" ? want.name : `${shopFor}'s ${want.name}`;
   const ask = async (attributes: object[]) => {
     const found = await search({ query, view: "compact", filters: { ...filters, ...(attributes.length && { attributes }) }, context: { address_country: country }, pagination: { limit: 40 } });
-    return pickProducts(found, country, { kind: want.kind, sale: options.sale ?? false, limit: 10, shopFor });
+    return pickProducts(found, country, { kind: want.kind, sale: options.sale ?? false, limit: 16, shopFor });
   };
   try {
     const exact = await ask([...gender, ...(colors ? [{ name: "Color", values: colors }] : [])]);
     // Some shops don't say what colour things are, so a thin row is worth a second look without it.
     const wider = exact.length >= 2 || !colors ? [] : await ask(gender);
-    const found = [...exact, ...wider.filter((w) => !exact.some((e) => e.shop === w.shop))].slice(0, 12);
-    return (options.check ? await options.check(found) : found).slice(0, options.limit ?? 4);
+    const found = [...exact, ...wider.filter((w) => !exact.some((e) => e.shop === w.shop))].slice(0, 16);
+    return deal(options.check ? await options.check(found) : found, options.round ?? 0, options.limit ?? 4);
   } catch (error) {
     console.error("Product search failed", error);
     return null;

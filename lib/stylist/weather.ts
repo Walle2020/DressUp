@@ -1,3 +1,7 @@
+import type { Profile } from "@/lib/db/schema";
+import { today } from "@/lib/dates";
+import { RUNS_SHIFT } from "@/lib/person";
+
 export interface DayWeather {
   highC: number;
   lowC: number;
@@ -68,6 +72,12 @@ export async function getForecast(latitude: number, longitude: number, timezone:
     console.error("Forecast failed", error);
     return null;
   }
+}
+
+/** What to dress the figure for. Without a forecast it is a cold day, which has the most layers to show. */
+export async function weatherFor({ latitude, longitude, timezone, runs }: Pick<Profile, "latitude" | "longitude" | "timezone" | "runs">) {
+  const now = latitude != null && longitude != null ? (await getForecast(latitude, longitude, timezone))?.get(today(timezone)) : undefined;
+  return { tempC: now ? now.dressForC + RUNS_SHIFT[runs] : 5, rain: (now?.rainChance ?? 0) >= 45, snow: now?.snow };
 }
 
 export async function findPlace(query: string): Promise<Place | null> {

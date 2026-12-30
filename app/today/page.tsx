@@ -26,10 +26,14 @@ import { RUNS_SHIFT } from "@/lib/person";
 import { headline, planOf, skyOf, tipFor } from "@/lib/stylist/brief";
 import { choose, type Chosen } from "@/lib/stylist/choose";
 import { learn } from "@/lib/stylist/learn";
-import { lesson, payoff } from "@/lib/stylist/payoff";
+import { inSentence, lesson, oneOf, payoff } from "@/lib/stylist/payoff";
 import { occasionFor, type CalendarEvent } from "@/lib/stylist/occasion";
 import { getForecast } from "@/lib/stylist/weather";
 import { getToKnow } from "@/lib/profile-guess";
+import { extrasFor } from "@/lib/stylist/gaps";
+import { turnOf } from "@/lib/turn";
+import { Products } from "@/components/products";
+import { Turn } from "@/components/turn";
 import { matchShades } from "@/lib/shade";
 import { understand } from "@/lib/understand";
 import { slotOf } from "@/lib/wardrobe";
@@ -94,6 +98,11 @@ export default async function Today() {
   const tip = tipFor(weather, occasion, chosen);
 
   const long = profile.shopFor === "women";
+  const turn = await turnOf("today");
+  // Nothing to buy is better than something for the wrong department.
+  const extras = chosen.length && (profile.told.includes("shopFor") || profile.guessed.shopFor) ? extrasFor(chosen, owned, ctx, profile) : [];
+  const extra = extras.length ? extras[turn % extras.length] : null;
+  const instead = extra?.replaces ? byId.get(extra.replaces) : null;
   const ai = canUseAi(user) && !example;
   after(() => matchShades(user.id, owned));
   // Ready before anyone opens You or Shop.
@@ -154,6 +163,7 @@ export default async function Today() {
 
   return (
     <div className={`day sky-${skyOf(weather)}`}>
+      <Turn page="today" turn={turn} />
       <Cutouts items={uncut(garments)} quiet />
       {profile.timezone === "UTC" && <TimezoneSync />}
       <div className="wide">
@@ -187,6 +197,15 @@ export default async function Today() {
             </div>
             <Look title="You're wearing" garments={chosen} long={long} real={worn} actions={<ActionButton className="button quiet" action={clearOutfit.bind(null, day)}>Choose something else</ActionButton>}>
             </Look>
+            {extra && (
+              <section className="extra" aria-labelledby="extra">
+                <h2 id="extra">{instead ? "Or try it with" : "Finish it with"} {oneOf(extra.name)}</h2>
+                <p className="soft">{instead ? `In place of your ${inSentence(instead.name)}.` : "The one thing this outfit is missing."} <Link href="/shop">More ideas</Link></p>
+                <Suspense fallback={<ul className="products one waiting" aria-label="Loading a product"><li className="tile product"><span className="art" /></li></ul>}>
+                  <Products gap={extra} profile={profile} checker={ai ? user.id : null} limit={1} round={Math.floor(turn / extras.length)} />
+                </Suspense>
+              </section>
+            )}
             <Diary today={chosen} days={past} long={long} />
           </Dressed>
         ) : (

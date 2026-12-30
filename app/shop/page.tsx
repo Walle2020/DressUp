@@ -1,50 +1,21 @@
 import Link from "next/link";
 import { Suspense } from "react";
 import { ownStaple, setShopFor } from "../actions";
-import { ActionButton, ShopLink } from "@/components/client";
+import { ActionButton } from "@/components/client";
 import { GarmentArt } from "@/components/garment-art";
+import { Products } from "@/components/products";
+import { Turn } from "@/components/turn";
 import { Working } from "@/components/working";
 import { ShopPicker } from "@/components/shop-picker";
 import { requireUser } from "@/lib/auth";
-import { getGarments, getProfile, getWears } from "@/lib/data";
-import type { Profile } from "@/lib/db/schema";
-import { today } from "@/lib/dates";
+import { getGarments, getProfile } from "@/lib/data";
 import { canUseAi } from "@/lib/env";
 import { getToKnow } from "@/lib/profile-guess";
-import { earnsCommission, findProducts, kindsFor, SEARCH_FOR } from "@/lib/shop";
-import { sensible } from "@/lib/shop-check";
-import { slotOf, type Color, type Kind } from "@/lib/wardrobe";
-import { suggest } from "@/lib/stylist/engine";
-import { gapsOn, shopLinks } from "@/lib/stylist/gaps";
-
-/** `checker` is whose allowance pays for the common-sense check. Guests have none. */
-async function Products({ gap, profile, checker, limit }: { gap: { name: string; kind: Kind; color?: Color }; profile: Profile; checker: string | null; limit?: number }) {
-  const products = await findProducts(gap, profile, { limit, ...(checker && { check: (found) => sensible(checker, gap.name, profile.shopFor, found) }) });
-  if (!products?.length) {
-    return (
-      <p>
-        {products ? "Nothing suitable right now. " : "Live products are not loading. "}
-        Search {shopLinks(gap.name, profile.shopFor).map((s, i) => <span key={s.store}>{i > 0 && ", "}<a href={s.url} target="_blank" rel="noreferrer">{s.store}</a></span>)}
-      </p>
-    );
-  }
-  return (
-    <ul className={slotOf(gap) === "shoes" ? "products whole" : "products"}>
-      {products.map((p) => (
-        <li key={p.id}>
-          <ShopLink href={p.url} kind={gap.kind} shop={p.shop} promoted={p.promoted}>
-            {/* Shop images must come from the shop's own address. */}
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <span className="art"><img src={p.image} alt="" loading="lazy" />{p.promoted && <span className="promoted">Promoted</span>}</span>
-            <strong>{p.title}</strong>
-            <small>{p.shop}{`, rated ${p.rating.toFixed(1)} by ${p.reviews.toLocaleString("en")}`}</small>
-            <span>{p.price}{p.was && <s>{p.was}</s>}</span>
-          </ShopLink>
-        </li>
-      ))}
-    </ul>
-  );
-}
+import { earnsCommission, kindsFor, SEARCH_FOR } from "@/lib/shop";
+import { ideas } from "@/lib/stylist/ideas";
+import { gapsOn } from "@/lib/stylist/gaps";
+import { weatherFor } from "@/lib/stylist/weather";
+import { turnOf } from "@/lib/turn";
 
 const Waiting = ({ hue }: { hue?: boolean }) => (
   <>
@@ -80,35 +51,35 @@ export default async function Shop({ searchParams }: { searchParams: Promise<{ w
     );
   }
 
-  const day = today(profile.timezone);
-  const gaps = gapsOn(day, owned, profile);
+  const turn = await turnOf("shop");
+  const { gaps, round } = gapsOn(turn, owned, profile);
   const byId = new Map(owned.map((g) => [g.id, g]));
   const kinds = kindsFor(profile.shopFor);
   const want = kinds.find((k) => k === query.want) ?? null;
   const wearable = owned.filter((g) => g.everyday);
-  const worn = (await getWears(user.id, day)).find((w) => w.day === day)?.garmentIds
-    ?? suggest(wearable, { tempC: 5, rain: false, formality: 3 })[0]?.pieces.map((p) => p.id) ?? [];
-  const dressed = worn.flatMap((id) => byId.get(id) ?? []);
+  const outfits = ideas(wearable, await weatherFor(profile));
+  const dressed = (outfits[turn % outfits.length]?.pieces ?? []).flatMap((p) => byId.get(p.id) ?? []);
 
   return (
     <div className="wide page">
+      <Turn page="shop" turn={turn} />
       <h1>What do you feel like shopping for?</h1>
       {whose}
       {profile.guessed.shopFor && <p className="small">Showing {WHOSE[profile.shopFor].toLowerCase()} clothes, going by what you own.</p>}
       {earnsCommission && <p className="small">DressUp may earn a commission if you buy through these links. Paid placements are marked “Promoted”.</p>}
       <ShopPicker key={profile.shopFor} worn={dressed} kinds={kinds} want={want} longHair={profile.shopFor === "women"}>
-        {want && <Suspense key={want} fallback={<Waiting hue />}><Products gap={{ name: SEARCH_FOR[want]!, kind: want }} profile={profile} checker={checker} limit={8} /></Suspense>}
+        {want && <Suspense key={want} fallback={<Waiting hue />}><Products gap={{ name: SEARCH_FOR[want]!, kind: want }} profile={profile} checker={checker} limit={8} round={turn} /></Suspense>}
       </ShopPicker>
 
       <section className="section">
-        <h2>Worth adding today</h2>
+        <h2>Worth adding</h2>
         {gaps.length === 0 ? (
           <div className="empty">
             <h3>{owned.length < 4 ? "Add a few more clothes first" : "Nothing you need"}</h3>
             <p>{owned.length < 4 ? "With a handful of tops, bottoms and shoes, DressUp can see what would help." : "Nothing on our list would noticeably improve what you already own."}</p>
             <div className="row"><Link className="button" href="/wardrobe/add">Add clothes</Link></div>
           </div>
-        ) : <p className="soft">Pieces that would make new outfits with what you own. Different ones every day.</p>}
+        ) : <p className="soft">Pieces that would make new outfits with what you own. Refresh the page for others.</p>}
         {gaps.map((gap, i) => (
           <section key={gap.name} className="want">
             <header>
@@ -122,7 +93,7 @@ export default async function Shop({ searchParams }: { searchParams: Promise<{ w
                 {gap.wearWith.flatMap((id) => byId.get(id) ?? []).map((g) => <Link key={g.id} href={`/wardrobe/${g.id}`} title={g.name}><GarmentArt {...g} /></Link>)}
               </div>
             </header>
-            <Suspense key={profile.shopFor} fallback={<Waiting hue={!want && i === 0} />}><Products gap={gap} profile={profile} checker={checker} /></Suspense>
+            <Suspense key={profile.shopFor} fallback={<Waiting hue={!want && i === 0} />}><Products gap={gap} profile={profile} checker={checker} round={round} /></Suspense>
           </section>
         ))}
       </section>

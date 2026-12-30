@@ -4,12 +4,15 @@ import { after } from "next/server";
 import { clearSample } from "../actions";
 import { ActionButton } from "@/components/client";
 import { Dresser } from "@/components/dresser";
+import { Turn } from "@/components/turn";
 import { GarmentArt } from "@/components/garment-art";
 import { requireUser } from "@/lib/auth";
 import { matchShades } from "@/lib/shade";
 import { getGarments, getProfile, getWears, uncut } from "@/lib/data";
 import { today } from "@/lib/dates";
-import { suggest } from "@/lib/stylist/engine";
+import { ideas } from "@/lib/stylist/ideas";
+import { weatherFor } from "@/lib/stylist/weather";
+import { turnOf } from "@/lib/turn";
 import { canTryOn } from "@/lib/zones";
 import { bucketsOf, isView, VIEWS, type View } from "@/lib/buckets";
 import { slotOf, type Slot } from "@/lib/wardrobe";
@@ -40,11 +43,14 @@ export default async function Wardrobe({ searchParams }: { searchParams: Promise
   const times = new Map<string, number>();
   for (const w of wears) for (const id of w.garmentIds) times.set(id, (times.get(id) ?? 0) + 1);
 
-  // What was chosen for today, or an outfit for a cold day, which has the most layers to show.
-  const dressed = wears.find((w) => w.day === day)?.garmentIds ?? suggest(wearable, { tempC: 5, rain: false, formality: 3 })[0]?.pieces.map((p) => p.id) ?? [];
+  // Another outfit each time, all fit for today's weather. What was chosen for today is on Today.
+  const turn = await turnOf("wardrobe");
+  const outfits = by ? [] : ideas(wearable, await weatherFor(profile));
+  const dressed = outfits[turn % outfits.length]?.pieces.map((p) => p.id) ?? [];
 
   return (
     <div className="wide page">
+      <Turn page="wardrobe" turn={turn} />
       <Cutouts items={uncut(garments)} />
       <div className="heading">
         <h1>Your wardrobe</h1>

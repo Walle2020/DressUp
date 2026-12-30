@@ -1,7 +1,6 @@
 import { COLORS, KINDS, slotOf, type Color, type Kind, type Pattern, type Piece } from "@/lib/wardrobe";
-import { daysBetween } from "@/lib/dates";
 import type { AgeRange, StyleKey } from "@/lib/person";
-import { GOOD_ENOUGH, KEEP_FEW, rankOutfits, type DayContext } from "./engine";
+import { GOOD_ENOUGH, KEEP_FEW, rankOutfits, scoreOutfit, type DayContext } from "./engine";
 
 interface Staple {
   name: string;
@@ -91,28 +90,56 @@ export function taste(staple: Pick<Staple, "suits">, { style, ageRange }: Pick<S
   return staple.suits.some((s) => lean.includes(s)) ? 1.1 : 1;
 }
 
+const candidate = (s: Staple): Piece => ({
+  id: "candidate",
+  name: s.name,
+  kind: s.kind,
+  color: s.color,
+  warmth: s.warmth ?? KINDS[s.kind].warmth,
+  formality: s.formality ?? KINDS[s.kind].formality,
+  waterproof: s.waterproof ?? false,
+  pattern: s.pattern,
+});
+
+/** Staples for this person that they have nothing like. */
+function missing(wardrobe: Piece[], shopFor: Shopper["shopFor"]): Staple[] {
+  const like = (p: { kind: Kind; color: Color }) => `${p.kind}|${COLORS[p.color].family ?? p.color}`;
+  const owned = new Set(wardrobe.map(like));
+  return STAPLES.filter((s) => (shopFor === "all" || s.for === "all" || s.for === shopFor) && !owned.has(like(s)));
+}
+
+export interface Extra { name: string; kind: Kind; color: Color; /** What it would be worn in place of. Without one, it completes the outfit. */ replaces: string | null }
+
+/** Things to buy that would finish one outfit, or stand in for a piece of it and leave it at least as good. The best few, one per kind. */
+export function extrasFor(outfit: Piece[], wardrobe: Piece[], ctx: DayContext, shopper: Shopper, count = 3): Extra[] {
+  const now = scoreOutfit(outfit, ctx);
+  const has = (slot: string) => outfit.some((p) => slotOf(p) === slot);
+  const kinds = new Set<Kind>();
+  return missing(wardrobe, shopper.shopFor)
+    .flatMap((s) => {
+      const slot = slotOf(s);
+      // A dress changes the whole outfit, and nothing is tucked under one.
+      if (slot === "dress" || (has("dress") && (slot === "top" || slot === "bottom"))) return [];
+      const old = outfit.find((p) => slotOf(p) === slot);
+      const gain = scoreOutfit([...outfit.filter((p) => p !== old), candidate(s)], ctx) - now;
+      return gain < 0 ? [] : [{ extra: { name: s.name, kind: s.kind, color: s.color, replaces: old?.id ?? null }, worth: gain + taste(s, shopper) + (old ? 0 : 0.5) }];
+    })
+    .sort((a, b) => b.worth - a.worth)
+    .flatMap(({ extra }) => (kinds.has(extra.kind) ? [] : (kinds.add(extra.kind), [extra])))
+    .slice(0, count);
+}
+
 /** Tries each staple against the wardrobe and keeps the ones that improve real days, the most useful first. */
 function rankGaps(wardrobe: Piece[], shopper: Shopper): Gap[] {
-  const { workFormality, shopFor, style } = shopper;
+  const { workFormality, shopFor } = shopper;
   const days = scenarios(workFormality).map((s) => ({
     ...s,
     best: Math.max(0, rankOutfits(wardrobe, s.ctx, [], undefined, KEEP_FEW)[0]?.score ?? 0),
   }));
-  const owned = new Set(wardrobe.map((p) => `${p.kind}|${COLORS[p.color].family ?? p.color}`));
 
-  return STAPLES.filter((s) => shopFor === "all" || s.for === "all" || s.for === shopFor)
-    .filter((s) => !owned.has(`${s.kind}|${COLORS[s.color].family ?? s.color}`))
+  return missing(wardrobe, shopFor)
     .map((s) => {
-      const piece: Piece = {
-        id: "candidate",
-        name: s.name,
-        kind: s.kind,
-        color: s.color,
-        warmth: s.warmth ?? KINDS[s.kind].warmth,
-        formality: s.formality ?? KINDS[s.kind].formality,
-        waterproof: s.waterproof ?? false,
-        pattern: s.pattern,
-      };
+      const piece = candidate(s);
       const combos = new Set<string>();
       let gain = 0;
       const improved: { label: string; delta: number; pieces: Piece[] }[] = [];
@@ -149,19 +176,21 @@ export function findGaps(wardrobe: Piece[], shopper: Shopper, limit = 5): Gap[] 
 }
 
 /**
- * A different few each day. Everything useful is dealt out over up to a week, best first,
- * so every day gets one of the strongest and nothing comes back the day after.
+ * A different few each turn. Everything useful is dealt out over up to seven turns, best first,
+ * so every turn has one of the strongest and nothing comes back on the next.
+ * `round` counts the times all of it has been shown, for picking other products the next time.
  */
-export function dealGaps<T extends { kind: Kind }>(ranked: T[], day: string, each = 3): T[] {
-  const days: T[][] = Array.from({ length: Math.min(7, Math.max(1, Math.floor(ranked.length / each))) }, () => []);
+export function dealGaps<T extends { kind: Kind }>(ranked: T[], turn: number, each = 3): { gaps: T[]; round: number } {
+  const wanted = Math.floor(ranked.length / each);
+  const hands: T[][] = Array.from({ length: wanted > 1 ? Math.min(7, wanted) : ranked.length > each ? 2 : 1 }, () => []);
   for (const gap of ranked) {
-    const free = days.filter((d) => d.length < each && !d.some((g) => g.kind === gap.kind)).sort((a, b) => a.length - b.length);
+    const free = hands.filter((h) => h.length < each && !h.some((g) => g.kind === gap.kind)).sort((a, b) => a.length - b.length);
     free[0]?.push(gap);
   }
-  const some = days.filter((d) => d.length);
-  return some[daysBetween("2026-01-01", day) % some.length] ?? [];
+  const some = hands.filter((h) => h.length);
+  return { gaps: some[turn % some.length] ?? [], round: Math.floor(turn / Math.max(1, some.length)) };
 }
-export const gapsOn = (day: string, wardrobe: Piece[], shopper: Shopper) => dealGaps(rankGaps(wardrobe, shopper), day);
+export const gapsOn = (turn: number, wardrobe: Piece[], shopper: Shopper) => dealGaps(rankGaps(wardrobe, shopper), turn);
 
 /** Plain search pages, for when live products are unavailable. */
 export function shopLinks(name: string, shopFor: "men" | "women" | "all") {
