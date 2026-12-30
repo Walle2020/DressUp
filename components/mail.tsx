@@ -92,8 +92,8 @@ export function MailCheck({ due, composio }: { due: boolean; composio: boolean }
     return () => window.removeEventListener(STOP, stopNow);
   }, []);
 
-  // The page for building a wardrobe says all this itself.
-  if (path === "/wardrobe/add") return null;
+  // The page for building a wardrobe says all this itself, and the landing page has a button that leads there.
+  if (path === "/wardrobe/add" || path === "/welcome") return null;
 
   if (progress) {
     return (

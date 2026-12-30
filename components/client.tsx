@@ -53,7 +53,7 @@ export function ShopLink({ href, kind, shop, promoted, children }: { href: strin
   return <a className="tile product" href={href} target="_blank" rel="sponsored noopener" onClick={count} onAuxClick={count}>{children}</a>;
 }
 
-export function SignIn({ google, composio, guest }: { google: boolean; composio: boolean; guest: boolean }) {
+export function SignIn({ google, composio, guest, example }: { google: boolean; composio: boolean; guest: boolean; example: boolean }) {
   const router = useRouter();
   const [error, setError] = useState<string>();
   const [pending, start] = useTransition();
@@ -70,7 +70,7 @@ export function SignIn({ google, composio, guest }: { google: boolean; composio:
     <div>
       <div className="row">
         {google && <GoogleButton mode="sign-in" composio={composio}>Build my wardrobe</GoogleButton>}
-        <button type="button" className={google ? "link" : "button"} onClick={trySample} disabled={pending} aria-busy={pending}>See an example</button>
+        {example && <button type="button" className={google ? "link" : "button"} onClick={trySample} disabled={pending} aria-busy={pending}>See an example</button>}
       </div>
       {error && <p className="error" role="alert">{error}</p>}
       {google && (
@@ -126,9 +126,9 @@ export function GoogleButton({ mode, composio, app = "gmail", children }: {
   );
 }
 
-export function SignOut() {
+export function SignOut({ className = "button quiet" }: { className?: string }) {
   return (
-    <button type="button" className="button quiet" onClick={async () => { await authClient.signOut(); window.location.href = "/welcome"; }}>
+    <button type="button" className={className} onClick={async () => { await authClient.signOut(); window.location.href = "/welcome"; }}>
       Sign out
     </button>
   );

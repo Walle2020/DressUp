@@ -91,7 +91,7 @@ export function PhotoStrip() {
     return () => window.removeEventListener("beforeunload", warn);
   }, [busy]);
 
-  if (!busy || path === "/wardrobe/add") return null;
+  if (!busy || path === "/wardrobe/add" || path === "/welcome") return null;
   return (
     <div className="mail"><div className="wide">
       <p role="status">{working ? `${done} of ${count(total, "photo")} read` : `${count(asks.length, "group photo needs", "group photos need")} you to point yourself out`}</p>
