@@ -116,6 +116,7 @@ export function ShareOutfit({ children }: { children: ReactNode }) {
   const [photo, setPhoto] = useState<ImageBitmap | null>(null);
   const [card, setCard] = useState<{ file: File; url: string } | null>(null);
   const [problem, setProblem] = useState("");
+  const [stuck, setStuck] = useState(false);
   useEffect(() => () => { if (card) URL.revokeObjectURL(card.url); }, [card]);
 
   // Made ahead of the tap on Share: a phone only opens its share sheet straight after a tap.
@@ -137,10 +138,16 @@ export function ShareOutfit({ children }: { children: ReactNode }) {
     const picture = await openPhoto(file);
     if (picture) await make(picture); else setProblem("That photo could not be opened. Try another.");
   };
+  const picker = (label: string, className: string, camera = false) => (
+    <label className={`button quiet file ${className}`}>
+      {label}
+      <input type="file" accept="image/*" capture={camera ? "user" : undefined} onClick={(e) => { e.currentTarget.value = ""; }} onChange={(e) => void choose(e.target.files?.[0])} />
+    </label>
+  );
   const sharable = Boolean(card && navigator.canShare?.({ files: [card.file] }));
   const share = async () => {
     // Only the picture goes: some apps drop it when words come along.
-    try { await navigator.share({ files: [card!.file] }); } catch (error) { if ((error as Error).name !== "AbortError") setProblem("Sharing did not start. Save the picture and post it from your photos."); }
+    try { await navigator.share({ files: [card!.file] }); } catch (error) { if ((error as Error).name === "AbortError") return; setStuck(true); setProblem("Sharing did not start. Save the picture and post it from your photos."); }
   };
 
   return (
@@ -157,8 +164,10 @@ export function ShareOutfit({ children }: { children: ReactNode }) {
           {problem && <p className="error" role="alert">{problem}</p>}
           <div className="row">
             {sharable && <button type="button" className="button" onClick={share}>Share</button>}
-            {card && <a className={sharable ? "button quiet" : "button"} href={card.url} download={FILE}>Save picture</a>}
-            <label className="button quiet file">{photo ? "Use another photo" : "Use a photo of me"}<input type="file" accept="image/*" onClick={(e) => { e.currentTarget.value = ""; }} onChange={(e) => void choose(e.target.files?.[0])} /></label>
+            {picker(photo ? "Take another" : "Take a photo", "touch", true)}
+            {picker("Choose a photo", "")}
+            {/* A phone's share sheet can save the picture too, so this is for everywhere else. */}
+            {card && <a className={sharable && !stuck ? "button quiet spare" : "button"} href={card.url} download={FILE}>Save picture</a>}
             {photo && <button type="button" className="link" onClick={() => void make(null)}>Use the drawing</button>}
           </div>
           <p className="small">Your photo stays on this device. Nothing is posted until you choose where.</p>

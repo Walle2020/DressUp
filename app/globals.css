@@ -366,7 +366,7 @@ summary { cursor: pointer; padding-block: 0.4rem; text-decoration: underline; te
 .ways h3 { margin: 0; font-size: 1.3rem; }
 .ways .row, .ways > section > .button, .ways .scan { margin-top: auto; padding-top: 0.35rem; }
 .ways > section > .button { margin-top: auto; }
-.ways > .mouse { display: none; }
+.ways > .mouse, .share .spare { display: none; }
 .scan { display: flex; align-items: center; gap: 1rem; }
 .scan svg { width: 8.5rem; flex: none; border-radius: 12px; background: #fff; }
 .ticks { display: grid; grid-template-columns: repeat(4, minmax(0, 6rem)); gap: 0.6rem; width: 100%; }
@@ -374,6 +374,7 @@ summary { cursor: pointer; padding-block: 0.4rem; text-decoration: underline; te
 @media (hover: hover) and (pointer: fine) {
   .ways { grid-template-columns: 1fr 1fr; }
   .ways > .mouse { display: flex; }
+  .share .spare { display: inline-flex; }
   .ways > .touch, .file.touch { display: none; }
 }
 .dropzone[data-over] { background: #f3e7ea; border-color: var(--wine); }
