@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { HueAtWork, Working } from "@/components/working";
 import { photoRun, type Ask } from "@/lib/photo-run";
 
 const useRun = () => useSyncExternalStore(photoRun.subscribe, photoRun.snapshot, photoRun.blank);
@@ -85,6 +86,7 @@ export function PhotoImport({ disabled, account }: { disabled: boolean; account:
   const { over, empty } = useDrop(!disabled && !working, (files) => photoRun.start(files, account));
   return (
     <div className={working ? "stack" : "stack dropzone"} data-over={over ? "" : undefined}>
+      {working && !asks[0] && <Working job="photos" />}
       {working && <progress max={total} value={done} aria-label="Photos read" />}
       {(working || total > 0) && (
         <p role="status">
@@ -170,6 +172,7 @@ export function PhotoStrip() {
   if (!busy || path === "/wardrobe/add" || path === "/welcome") return null;
   return (
     <div className="mail"><div className="wide">
+      {working && <HueAtWork />}
       <p role="status">{working ? `${done} of ${count(total, "photo")} read` : `${count(asks.length, "group photo needs", "group photos need")} you to point yourself out`}</p>
       <Link className="link" href="/wardrobe/add">{working ? "See progress" : "Point yourself out"}</Link>
     </div></div>

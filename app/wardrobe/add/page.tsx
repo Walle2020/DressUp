@@ -34,7 +34,7 @@ export default async function Add({ searchParams }: { searchParams: Promise<{ go
         <li>
           <h2>Your order emails</h2>
           {!googleConfigured ? <p className="error">Google sign-in is not set up on this site. Its owner needs to add {missingGoogle.map((m, i) => <span key={m}>{i > 0 && " and "}<code>{m}</code></span>)} in the Vercel project settings, then redeploy.</p>
-            : connected ? <MailStep checked={checked} starting={starting} composio={composio} />
+            : connected ? <MailStep checked={checked} starting={starting} composio={composio} seed={Math.random()} />
             : (
               <>
                 <p>DressUp reads three years of orders and returns, and keeps the clothes, not the emails.{!guest && !composio && " If Google shows a box beside Gmail, tick it."}</p>
@@ -47,11 +47,12 @@ export default async function Add({ searchParams }: { searchParams: Promise<{ go
           <h2>Photos of you</h2>
           {!ai ? <p className="soft">{guest ? "Next, once you have signed in." : "Reading photos is not available for this account."}</p> : (
             <AfterMail waiting={starting}>
-              <p>These catch what your emails miss, such as anything bought in a shop. Choose your latest photos of yourself. DressUp reads the newest 100.</p>
+              <p>These catch what your emails miss, such as anything bought in a shop. DressUp reads the newest 100 you choose.</p>
+              <p><strong>No need to pick them one by one.</strong> On an iPhone, search your photos for your own name, then touch one picture and slide your finger across the rest.</p>
               <PhotoImport disabled={false} account={user.id} />
               <details>
-                <summary>How to choose photos</summary>
-                <p>On an iPhone, tap the search box when your photos open and choose yourself, or type your name. Then slide a finger across the pictures to select many, and tap Add. In group photos you&apos;ll be asked to point yourself out.</p>
+                <summary>What happens to your photos</summary>
+                <p>In group photos you&apos;ll be asked to point yourself out.</p>
                 <p>An AI service reads the photos. DressUp doesn&apos;t recognise faces, and keeps only a small crop of each garment.</p>
               </details>
             </AfterMail>

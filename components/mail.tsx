@@ -4,6 +4,7 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { GoogleButton } from "@/components/client";
+import { HueAtWork, Working } from "@/components/working";
 import type { ImportResult } from "@/lib/mail";
 
 const CHECK_NOW = "dressup:check-mail";
@@ -98,6 +99,7 @@ export function MailCheck({ due, composio }: { due: boolean; composio: boolean }
   if (progress) {
     return (
       <div className="mail"><div className="wide">
+        <HueAtWork />
         <p role="status">{progress.checked ? `${progress.checked} emails read, ${items(progress.found)} found` : "Looking through your order emails"}</p>
         <button type="button" className="link" onClick={halt}>Stop</button>
       </div></div>
@@ -129,11 +131,12 @@ export function MailCheck({ due, composio }: { due: boolean; composio: boolean }
 const checkNow = () => window.dispatchEvent(new Event(CHECK_NOW));
 
 /** The first step of building a wardrobe. It starts by itself as soon as someone has signed in. */
-export function MailStep({ checked, starting, composio }: { checked: string | null; starting: boolean; composio: boolean }) {
+export function MailStep({ checked, starting, composio, seed }: { checked: string | null; starting: boolean; composio: boolean; seed: number }) {
   const { progress, result } = useMail();
   if (progress || (starting && !result)) {
     return (
       <div className="stack">
+        <Working job="mail" seed={seed} />
         <progress aria-label="Reading your order emails" />
         <p role="status">
           {progress?.checked ? `${progress.checked} emails read, ${items(progress.found)} found so far.` : "Looking for order emails from the last three years."} Keep this page open.

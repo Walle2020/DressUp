@@ -10,6 +10,7 @@ import {
 } from "@/app/actions";
 import { authClient } from "@/lib/auth-client";
 import type { GoogleApp } from "@/lib/composio";
+import { Working } from "@/components/working";
 import { GOOGLE_SCOPES } from "@/lib/google-scopes";
 import type { ImportResult } from "@/lib/mail";
 import { REASONS } from "@/lib/stylist/learn";
@@ -209,6 +210,7 @@ export function ReceiptImport({ disabled }: { disabled: boolean }) {
         <textarea rows={4} value={text} onChange={(e) => setText(e.target.value)} disabled={disabled} />
       </label>
       <div><button className="button quiet" disabled={disabled || pending} aria-busy={pending}>Read receipt</button></div>
+      {pending && <><Working job="receipt" /><p role="status">Reading your receipt.</p></>}
       <Result result={result} />
     </form>
   );

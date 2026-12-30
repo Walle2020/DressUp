@@ -20,6 +20,7 @@ export function Mascot({ sky, wears = [] }: { sky: Sky; wears?: Wearable[] }) {
     : <ellipse key={x} cx={x} cy="101" rx="6.500" ry="7.500" fill={far ? shade : skin} />;
   return (
     <svg className="mascot" viewBox="0 0 170 150" aria-hidden="true">
+      <g className="sway">
       {has("umbrella") && (
         <g className="held">
           <path d="M92 74 V12" stroke="#3b0d1c" strokeWidth="3" strokeLinecap="round" />
@@ -30,7 +31,9 @@ export function Mascot({ sky, wears = [] }: { sky: Sky; wears?: Wearable[] }) {
       {/* Tail, curled like the hook of a hanger. */}
       <path d="M52 84 C30 86 16 98 16 114 C16 130 30 138 41 132 C51 126 49 111 38 111 C30 111 28 120 35 122" fill="none" stroke={skin} strokeWidth="9" strokeLinecap="round" />
       <path d="M17 108 l9 2 M20 126 l7 -5 M35 135 l1 -8 M46 126 l-7 -3" stroke={shade} strokeWidth="2.500" strokeLinecap="round" opacity="0.55" />
+      </g>
       <rect x="0" y="103" width="170" height="5" rx="2.500" fill="#3b0d1c" />
+      <g className="sway">
       {/* Far legs */}
       <path d="M72 84 L77 99 M107 84 L113 99" stroke={shade} strokeWidth="9" strokeLinecap="round" />
       {foot(78, true)}{foot(114, true)}
@@ -60,6 +63,7 @@ export function Mascot({ sky, wears = [] }: { sky: Sky; wears?: Wearable[] }) {
         </g>
       )}
       {has("bag") && <g><path d="M70 52 q16 -16 30 0" fill="none" stroke="#3b0d1c" strokeWidth="3" /><rect x="64" y="58" width="36" height="24" rx="6" fill="#3b0d1c" /><path d="M64 67 h36" stroke="#fff" strokeOpacity="0.45" strokeWidth="1.500" /></g>}
+      </g>
     </svg>
   );
 }

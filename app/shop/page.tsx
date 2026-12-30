@@ -3,6 +3,7 @@ import { Suspense } from "react";
 import { ownStaple, setShopFor } from "../actions";
 import { ActionButton, ShopLink } from "@/components/client";
 import { GarmentArt } from "@/components/garment-art";
+import { Working } from "@/components/working";
 import { ShopPicker } from "@/components/shop-picker";
 import { requireUser } from "@/lib/auth";
 import { getGarments, getProfile, getWears } from "@/lib/data";
@@ -45,10 +46,13 @@ async function Products({ gap, profile, checker, limit }: { gap: { name: string;
   );
 }
 
-const Waiting = () => (
-  <ul className="products waiting" aria-label="Loading products">
-    {[0, 1, 2, 3].map((i) => <li key={i} className="tile"><span className="art" /></li>)}
-  </ul>
+const Waiting = ({ hue }: { hue?: boolean }) => (
+  <>
+    {hue && <Working job="shop" seed={Math.random()} />}
+    <ul className="products waiting" aria-label="Loading products">
+      {[0, 1, 2, 3].map((i) => <li key={i} className="tile"><span className="art" /></li>)}
+    </ul>
+  </>
 );
 
 const WHOSE = { women: "Women's", men: "Men's", all: "Both" } as const;
@@ -93,7 +97,7 @@ export default async function Shop({ searchParams }: { searchParams: Promise<{ w
       {profile.guessed.shopFor && <p className="small">Showing {WHOSE[profile.shopFor].toLowerCase()} clothes, going by what you own.</p>}
       {earnsCommission && <p className="small">DressUp may earn a commission if you buy through these links. Paid placements are marked “Promoted”.</p>}
       <ShopPicker key={profile.shopFor} worn={dressed} kinds={kinds} want={want} longHair={profile.shopFor === "women"}>
-        {want && <Suspense key={want} fallback={<Waiting />}><Products gap={{ name: SEARCH_FOR[want]!, kind: want }} profile={profile} checker={checker} limit={8} /></Suspense>}
+        {want && <Suspense key={want} fallback={<Waiting hue />}><Products gap={{ name: SEARCH_FOR[want]!, kind: want }} profile={profile} checker={checker} limit={8} /></Suspense>}
       </ShopPicker>
 
       <section className="section">
@@ -105,7 +109,7 @@ export default async function Shop({ searchParams }: { searchParams: Promise<{ w
             <div className="row"><Link className="button" href="/wardrobe/add">Add clothes</Link></div>
           </div>
         ) : <p className="soft">Pieces that would make new outfits with what you own. Different ones every day.</p>}
-        {gaps.map((gap) => (
+        {gaps.map((gap, i) => (
           <section key={gap.name} className="want">
             <header>
               <div>
@@ -118,7 +122,7 @@ export default async function Shop({ searchParams }: { searchParams: Promise<{ w
                 {gap.wearWith.flatMap((id) => byId.get(id) ?? []).map((g) => <Link key={g.id} href={`/wardrobe/${g.id}`} title={g.name}><GarmentArt {...g} /></Link>)}
               </div>
             </header>
-            <Suspense key={profile.shopFor} fallback={<Waiting />}><Products gap={gap} profile={profile} checker={checker} /></Suspense>
+            <Suspense key={profile.shopFor} fallback={<Waiting hue={!want && i === 0} />}><Products gap={gap} profile={profile} checker={checker} /></Suspense>
           </section>
         ))}
       </section>

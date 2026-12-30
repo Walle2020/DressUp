@@ -8,6 +8,7 @@ import { Feel } from "@/components/feel";
 import { Figure } from "@/components/figure";
 import { Cutouts } from "@/components/cutouts";
 import { Look } from "@/components/look";
+import { Working } from "@/components/working";
 import { Tip } from "@/components/mascot";
 import { Spin } from "@/components/spin";
 import { redirect } from "next/navigation";
@@ -152,7 +153,7 @@ export default async function Today() {
 
   return (
     <div className={`day sky-${skyOf(weather)}`}>
-      <Cutouts items={uncut(garments)} />
+      <Cutouts items={uncut(garments)} quiet />
       {profile.timezone === "UTC" && <TimezoneSync />}
       <div className="wide">
         {example && <p className="example">This is an example wardrobe. <Link href="/wardrobe/add">Build your own</Link></p>}
@@ -189,7 +190,7 @@ export default async function Today() {
         ) : (
           <>
             {turned && <p className="note" role="status">{lesson(turned.reason, byId.get(turned.garmentId ?? "")?.name)}</p>}
-            <Suspense fallback={<div className="looks choosing" role="status"><p>Choosing from your {owned.length} pieces</p><div /><div /></div>}>
+            <Suspense fallback={<div className="looks choosing" role="status"><Working job="outfits" seed={Math.random()} /><p>Choosing from your {owned.length} pieces</p><div /><div /></div>}>
               <Options />
             </Suspense>
             <Diary days={past} long={long} />

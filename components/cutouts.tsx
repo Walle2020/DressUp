@@ -1,7 +1,8 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useEffect } from "react";
+import { useEffect, useSyncExternalStore } from "react";
+import { HueAtWork } from "@/components/working";
 import { cutGarment } from "@/lib/cutout";
 
 export interface Uncut { id: string; src: string; plain: boolean }
@@ -11,6 +12,11 @@ const CLOTHES = 4; // Its groups are background, hair, body, face, clothes and o
 const queue: Uncut[] = [];
 const seen = new Set<string>();
 let busy = false;
+/** How many are left, for whichever page is showing. */
+let left = 0;
+const listeners = new Set<() => void>();
+const tell = (n: number) => { left = n; listeners.forEach((l) => l()); };
+const subscribe = (l: () => void) => { listeners.add(l); return () => { listeners.delete(l); }; };
 
 async function loadSegmenter() {
   const { ImageSegmenter } = await import("@mediapipe/tasks-vision");
@@ -48,6 +54,7 @@ async function work(): Promise<number> {
   let saved = 0;
   const segmenter = await loadSegmenter();
   for (let item = queue.shift(); item; item = queue.shift()) {
+    tell(queue.length + 1);
     // One picture that will not open must not stop the rest.
     const picture = await cut(segmenter, item).catch(() => undefined);
     if (picture === undefined) continue;
@@ -60,16 +67,19 @@ async function work(): Promise<number> {
 }
 
 /** Lifts garments out of the owner's photos, on their own device, and saves the result. Until then, and wherever it fails, they see a drawing. */
-export function Cutouts({ items }: { items: Uncut[] }) {
+export function Cutouts({ items, quiet }: { items: Uncut[]; quiet?: boolean }) {
   const router = useRouter();
+  const waiting = useSyncExternalStore(subscribe, () => left, () => 0);
   useEffect(() => {
     for (const item of items) if (!seen.has(item.src)) { seen.add(item.src); queue.push(item); }
     if (busy || !queue.length) return;
     busy = true;
+    tell(queue.length);
     work()
       .then((saved) => { if (saved) router.refresh(); })
       .catch((error) => console.warn("Pictures could not be cut out on this device", error))
-      .finally(() => { busy = false; });
+      .finally(() => { busy = false; queue.length = 0; tell(0); });
   }, [items, router]);
-  return null;
+  if (quiet || !waiting) return null;
+  return <p className="tidying" role="status"><HueAtWork />Lifting your clothes out of your photos. {waiting} to go.</p>;
 }
