@@ -1,4 +1,5 @@
 import "server-only";
+import { pasted } from "./env";
 
 // Composio holds each person's Google permission and adds it to requests sent through its proxy.
 // This app never sees the Google token. https://docs.composio.dev/docs/authentication/managed-auth-for-custom-tools
@@ -8,8 +9,7 @@ const API = "https://backend.composio.dev/api/v3.1";
 export type GoogleApp = "gmail" | "googlecalendar";
 export const isGoogleApp = (v: unknown): v is GoogleApp => v === "gmail" || v === "googlecalendar";
 
-/** Pasted keys often bring a space or quotation marks with them. */
-const apiKey = () => (process.env.COMPOSIO_API_KEY ?? "").trim().replace(/^(["'])(.*)\1$/, "$2");
+const apiKey = () => pasted(process.env.COMPOSIO_API_KEY);
 export const composioConfigured = () => Boolean(apiKey());
 
 /** Optional: a config that asks for narrower permissions than Composio's defaults. */

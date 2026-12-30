@@ -1,7 +1,12 @@
 import "server-only";
 
+/** Pasted keys often bring a space or quotation marks with them. */
+export const pasted = (value: string | undefined) => (value ?? "").trim().replace(/^(["'])(.*)\1$/, "$2");
+
+export const googleClient = { clientId: pasted(process.env.GOOGLE_CLIENT_ID), clientSecret: pasted(process.env.GOOGLE_CLIENT_SECRET) };
+
 /** Names of the settings Google sign-in still needs. Without both, every Google and Gmail button is hidden. */
-export const missingGoogle = ["GOOGLE_CLIENT_ID", "GOOGLE_CLIENT_SECRET"].filter((name) => !process.env[name]?.trim());
+export const missingGoogle = ["GOOGLE_CLIENT_ID", "GOOGLE_CLIENT_SECRET"].filter((name) => !pasted(process.env[name]));
 export const googleConfigured = !missingGoogle.length;
 
 /** What a Vercel deployment still needs before it can start. Local development needs nothing. */

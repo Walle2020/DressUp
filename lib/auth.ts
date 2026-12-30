@@ -10,7 +10,7 @@ import { redirect } from "next/navigation";
 import { cache } from "react";
 import { getDb, schema } from "./db";
 import { composioConfigured } from "./composio";
-import { googleConfigured, missingSetup } from "./env";
+import { googleClient, googleConfigured, missingSetup } from "./env";
 
 async function create() {
   const db = await getDb();
@@ -21,8 +21,7 @@ async function create() {
     socialProviders: googleConfigured
       ? {
           google: {
-            clientId: process.env.GOOGLE_CLIENT_ID!,
-            clientSecret: process.env.GOOGLE_CLIENT_SECRET!,
+            ...googleClient,
             // With Composio, Google sign-in only says who someone is.
             ...(composioConfigured()
               ? { prompt: "select_account" as const }
@@ -30,6 +29,8 @@ async function create() {
           },
         }
       : {},
+    // The landing page says what went wrong.
+    onAPIError: { errorURL: "/welcome" },
     // Google tokens can read mail, so they are never stored in plain text.
     account: { encryptOAuthTokens: true },
     plugins: [

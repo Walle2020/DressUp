@@ -7,6 +7,7 @@ import { composioConfigured } from "@/lib/composio";
 import { justLooking } from "@/lib/data";
 import { googleConfigured, missingSetup } from "@/lib/env";
 import { SAMPLE } from "@/lib/sample";
+import { signInError } from "@/lib/sign-in-error";
 
 const named = (...names: string[]) => names.map((n) => SAMPLE.find((s) => s.name === n)!);
 
@@ -20,10 +21,11 @@ const DAYS = [
   { sky: "warm", day: "Saturday", brief: "74° and clear, a day off", pieces: ["Olive linen shirt", "Navy shorts", "White sneakers"] },
 ];
 
-export default async function Welcome() {
+export default async function Welcome({ searchParams }: { searchParams: Promise<{ error?: string | string[] }> }) {
   const missing = missingSetup();
   const user = missing.length ? null : await currentUser();
   if (user && !(await justLooking(user))) redirect("/today");
+  const failed = missing.length ? null : await signInError((await searchParams).error);
   const start = missing.length ? (
     <p>One step left to set up this site: in the Vercel project settings, add {missing.map((m, i) => <span key={m}>{i > 0 && " and "}<code>{m}</code></span>)}, then redeploy.</p>
   ) : <SignIn google={googleConfigured} composio={composioConfigured()} guest={Boolean(user)} />;
@@ -34,6 +36,7 @@ export default async function Welcome() {
           <h1>You already own a great outfit</h1>
           <div>
             <p>DressUp finds everything in your wardrobe, dresses you from it each morning, and tells you the one piece worth adding.</p>
+            {failed && <p className="error" role="alert">{failed}</p>}
             {start}
           </div>
         </div>
