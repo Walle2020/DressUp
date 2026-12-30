@@ -1,12 +1,12 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useState, useTransition, type ReactNode } from "react";
+import { useRef, useState, useTransition, type ReactNode } from "react";
 import type { Garment } from "@/lib/db/schema";
 import { slotOf, type Color, type Kind, type Slot } from "@/lib/wardrobe";
 import { plural, ZONE_KEYS, ZONES } from "@/lib/zones";
 import { GarmentArt } from "./garment-art";
-import { Stage } from "./stage";
+import { showBelow, Stage } from "./stage";
 
 /** Colours for the drawings, so that the row looks like a rail and not a list. */
 const SHOWN: Partial<Record<Kind, Color>> = {
@@ -18,6 +18,7 @@ const SHOWN: Partial<Record<Kind, Color>> = {
 export function ShopPicker({ worn, kinds, want, longHair, children }: { worn: Garment[]; kinds: Kind[]; want: Kind | null; longHair: boolean; children: ReactNode }) {
   const router = useRouter();
   const [loading, load] = useTransition();
+  const box = useRef<HTMLDivElement>(null);
   const [picked, setPicked] = useState(want);
   const zone: Slot | undefined = picked ? slotOf({ kind: picked }) : undefined;
   const zones = ZONE_KEYS.filter((z) => kinds.some((kind) => slotOf({ kind }) === z));
@@ -28,7 +29,7 @@ export function ShopPicker({ worn, kinds, want, longHair, children }: { worn: Ga
   const here = zone ? kinds.filter((kind) => slotOf({ kind }) === zone) : kinds;
 
   return (
-    <div className="dresser">
+    <div className="dresser" ref={box}>
       <Stage worn={worn} zones={zones} zone={zone} onZone={(z) => choose(kinds.find((kind) => slotOf({ kind }) === z)!)} longHair={longHair} label="What to shop for" />
       <section className="rack" aria-label="What shops have" aria-busy={loading}>
         {zone && picked ? (
@@ -49,7 +50,7 @@ export function ShopPicker({ worn, kinds, want, longHair, children }: { worn: Ga
             <p className="soft">Tap the figure, or pick from here.</p>
             <ul>
               {here.map((k) => (
-                <li key={k}><button type="button" className="tile" onClick={() => choose(k)}><span className="art"><GarmentArt kind={k} color={SHOWN[k] ?? "grey"} decorative /></span><strong>{plural(k)}</strong></button></li>
+                <li key={k}><button type="button" className="tile" onClick={() => { choose(k); requestAnimationFrame(() => showBelow(box.current?.firstElementChild)); }}><span className="art"><GarmentArt kind={k} color={SHOWN[k] ?? "grey"} decorative /></span><strong>{plural(k)}</strong></button></li>
               ))}
             </ul>
           </>

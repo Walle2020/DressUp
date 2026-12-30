@@ -12,6 +12,13 @@ const AT: Record<Slot, number> = { accessory: -18, outer: 14, layer: 42, top: 70
 /** Where its line touches the figure. The three layers share one. */
 const TOUCH: Partial<Record<Slot, number>> = { dress: 88, bottom: 86, shoes: 90 };
 
+/** Where the clothes sit under the figure and not beside it, brings the figure to the top so that both can be seen. */
+export function showBelow(stage?: Element | null) {
+  const rack = stage?.nextElementSibling;
+  if (!stage || !rack || rack.getBoundingClientRect().top < stage.getBoundingClientRect().bottom) return;
+  stage.scrollIntoView({ block: "start", behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
+}
+
 /** A dressed person whose parts can be chosen, on the drawing or by name. */
 export function Stage({ worn, zones, zone, onZone, counts, longHair, label }: {
   worn: Garment[]; zones: Slot[]; zone?: Slot; onZone: (zone: Slot) => void; counts?: Partial<Record<Slot, number>>; longHair: boolean; label: string;
@@ -24,8 +31,7 @@ export function Stage({ worn, zones, zone, onZone, counts, longHair, label }: {
   const go = (next: Slot) => {
     if (!zones.includes(next)) return;
     setSettled(true);
-    // On a phone, make room for what comes under the figure.
-    if (window.matchMedia("(max-width: 55.99rem)").matches) stage.current?.scrollIntoView({ block: "start", behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
+    showBelow(stage.current);
     if (next !== zone) onZone(next);
   };
 

@@ -38,7 +38,7 @@ import { Turn } from "@/components/turn";
 import { matchShades } from "@/lib/shade";
 import { understand } from "@/lib/understand";
 import { aboutClothes, rotate } from "@/lib/stylist/remarks";
-import { COLORS, slotOf } from "@/lib/wardrobe";
+import { slotOf } from "@/lib/wardrobe";
 
 async function calendar(day: string, timezone: string): Promise<{ events: CalendarEvent[]; note?: string }> {
   if (!googleConfigured || !(await googleConnected("googlecalendar"))) return { events: [] };
@@ -104,8 +104,6 @@ export default async function Today() {
   // Nothing to buy is better than something for the wrong department.
   const extras = chosen.length && (profile.told.includes("shopFor") || profile.guessed.shopFor) ? extrasFor(chosen, owned, ctx, profile) : [];
   const extra = extras.length ? extras[turn % extras.length] : null;
-  // Hue matches the piece that shows most.
-  const worth = (["dress", "outer", "layer", "top"] as const).flatMap((s) => chosen.find((g) => slotOf(g) === s) ?? [])[0];
   const instead = extra?.replaces ? byId.get(extra.replaces) : null;
   const ai = canUseAi(user) && !example;
   after(() => matchShades(user.id, owned));
@@ -201,7 +199,7 @@ export default async function Today() {
             <Swatches pieces={chosen} />
             <div className="reward">
               <h2>{reward.fact}</h2>
-              <div className="perch"><Mascot sky="mild" tint={worth ? worth.hex ?? COLORS[worth.color].hex : undefined} /><Progress {...reward} /></div>
+              <Progress {...reward} />
               <ShareOutfit><Mascot sky={skyOf(weather)} wears={tip?.wears} /></ShareOutfit>
             </div>
             <Look title="You're wearing" garments={chosen} long={long} real={worn} actions={<ActionButton className="button quiet" action={clearOutfit.bind(null, day)}>Choose something else</ActionButton>}>

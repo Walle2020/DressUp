@@ -100,7 +100,7 @@ code { font-size: 0.9em; overflow-wrap: anywhere; }
 .outfit .figure { height: 0; min-height: 100%; }
 /* After choosing: what the tap was for. */
 .dressed-now { position: relative; display: grid; gap: 1.5rem clamp(2rem, 6vw, 5rem); scroll-margin-top: 6.25rem; outline: none; }
-.reward > h2 { display: grid; align-items: end; min-height: 3.2rem; font-size: 1.35rem; line-height: 1.2; max-width: 26rem; padding-right: 6.75rem; box-sizing: border-box; margin: 0; }
+.reward > h2 { font-size: 1.35rem; line-height: 1.2; max-width: 26rem; margin: 0; }
 .button.loud { width: min(26rem, 100%); min-height: 3.75rem; margin-top: 1.25rem; gap: 0.7rem; font-size: 1.2rem; box-shadow: 0 12px 28px -12px rgb(59 13 28 / 0.65); }
 .button.loud svg { width: 1.5rem; height: 1.5rem; flex: none; fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; }
 .extra { max-width: 26rem; min-width: 0; }
@@ -121,11 +121,14 @@ code { font-size: 0.9em; overflow-wrap: anywhere; }
 .picks .with .link { margin-left: auto; font-size: 0.9375rem; white-space: nowrap; }
 .picks .with > span { flex-basis: 100%; margin: 0; font-size: 1.0625rem; line-height: 1.25; }
 @media (max-width: 67.99rem) { .picks { order: -1; } }
+@media (min-width: 56rem) {
+  .aisles .dresser { grid-template-columns: minmax(0, 1fr); gap: 1.25rem; }
+  .aisles .stage { position: relative; top: auto; }
+  .aisles .unit { width: auto; height: clamp(18.5rem, 47svh, 30rem); }
+  .aisles .rack > ul { grid-template-columns: repeat(auto-fill, minmax(7rem, 1fr)); }
+}
 @media (min-width: 68rem) {
   .aisles { grid-template-columns: minmax(0, 1.85fr) minmax(0, 1fr); }
-  .aisles .dresser { gap: 2rem; grid-template-columns: minmax(0, min(46%, calc((100svh - 24.5rem) * 216 / 286))) minmax(0, 1fr); }
-  .aisles .rack > ul { grid-template-columns: repeat(auto-fill, minmax(6.5rem, 1fr)); }
-  .aisles .rack .products { grid-template-columns: 1fr 1fr; }
   .picks > ul { display: grid; margin-inline: 0; padding-inline: 0; }
 }
 .products.one { display: block; }
@@ -488,11 +491,6 @@ h1 + .chips { margin-top: 1rem; }
   .heading > .hue { order: 0; flex: 0 1 30rem; margin-block: -1.5rem -0.5rem; margin-left: auto; }
   .heading .mascot { width: 10.5rem; }
 }
-.perch { position: relative; max-width: 26rem; margin-top: 0.8rem; }
-.perch > .progress { margin-top: 0; }
-.perch > .progress p { padding-right: 6.5rem; }
-.perch > .mascot { position: absolute; z-index: 1; right: 0.4rem; top: -3.65rem; width: 5.75rem; }
-.perch > .mascot > rect { display: none; }
 .found .working { margin-bottom: 1rem; }
 .atwork { flex: none; display: inline-block; }
 .atwork .mascot { width: 3.1rem; }
@@ -510,7 +508,6 @@ h1 + .chips { margin-top: 1rem; }
   .hue[data-hop="1"] .mascot { animation: hop 0.5s cubic-bezier(0.3, 0.8, 0.4, 1); }
   .hue[data-hop="0"] .mascot { animation: hop-again 0.5s cubic-bezier(0.3, 0.8, 0.4, 1); }
   .hue button:hover .mascot { filter: brightness(1.06); }
-  .dressed-now[data-fresh] .perch > .mascot { animation: hop 0.6s 0.7s 2 cubic-bezier(0.3, 0.8, 0.4, 1); }
 }
 @media (prefers-reduced-motion: no-preference) {
   .working .sway, .atwork .sway { animation: sway 1.5s ease-in-out infinite alternate; }
