@@ -40,7 +40,7 @@ export default async function You({ searchParams }: { searchParams: Promise<{ go
         <h2>Account</h2>
         <p>{user.isAnonymous ? "You are using a guest account that lives in this browser. If you sign out, you can't get back to it." : `Signed in as ${user.email}.${composio ? "" : ` Gmail is ${connected ? "connected" : "not connected"}. Calendar is ${calendar ? "connected" : "not connected, so meetings are not counted"}.`}`}</p>
         <div className="row">
-          {user.isAnonymous && <SignInWays google={googleConfigured} composio={composio} email={mailer.ready} label={googleConfigured ? "Sign in with Google" : "Sign in"} />}
+          {user.isAnonymous && <SignInWays google={googleConfigured} composio={composio} email={mailer.ready} ask="Sign in with" />}
           {signedIn && (!composio && <>{!connected && <GoogleButton mode="connect" composio={false}>Connect Gmail</GoogleButton>}{!calendar && <GoogleButton mode="connect" composio={false} app="googlecalendar">Connect Calendar</GoogleButton>}</>)}
           <SignOut />
         </div>

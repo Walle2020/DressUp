@@ -2,28 +2,36 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useRef, useState, useTransition, type ReactNode } from "react";
+import { useCallback, useId, useRef, useState, useTransition } from "react";
 import { loadSample, sendCode } from "@/app/actions";
 import { GoogleButton } from "@/components/client";
 import { authClient } from "@/lib/auth-client";
 
-/** One main way in, and one other: an emailed code once that is set up, and until then iCloud, which needs nothing from the site's owner. */
-export function SignInWays({ google, composio, email, label, children }: { google: boolean; composio: boolean; email: boolean; label: string; children?: ReactNode }) {
+/** The email someone shops with decides how they come in: both Gmail and iCloud sign them in and find their orders. */
+export function SignInWays({ google, composio, email, ask, back }: { google: boolean; composio: boolean; email: boolean; ask: string; back?: () => void }) {
   const [other, setOther] = useState(false);
+  const label = useId();
+  const opened = Boolean(back);
+  const arrive = useCallback((el: HTMLDivElement | null) => { if (opened) el?.focus({ preventScroll: true }); }, [opened]);
   if (other) return <EmailCode back={() => setOther(false)} />;
   return (
-    <div className="row">
-      {google && <GoogleButton mode="sign-in" composio={composio}>{label}</GoogleButton>}
-      {email && <button type="button" className={google ? "link" : "button"} onClick={() => setOther(true)}>{google ? "Use another email" : label}</button>}
-      {!email && <Link className={google ? "link" : "button"} href="/icloud">Use iCloud instead</Link>}
-      {children}
+    // Opened by a button that is now gone, so the question takes over from it.
+    <div className="choices" role="group" aria-labelledby={label} tabIndex={-1} ref={arrive}>
+      <p id={label}>{ask}</p>
+      <div className="row">
+        {google && <GoogleButton mode="sign-in" composio={composio}>Gmail</GoogleButton>}
+        <Link className="button" href="/icloud">iCloud Mail</Link>
+        {email && <button type="button" className="button" onClick={() => setOther(true)}>Another email</button>}
+        {back && <button type="button" className="link" onClick={back}>Back</button>}
+      </div>
     </div>
   );
 }
 
-/** The landing page's ways in: their own wardrobe first, the example second. */
+/** The landing page's ways in: their own wardrobe first, the example second. Which email comes after that. */
 export function SignIn({ google, composio, email, guest, example }: { google: boolean; composio: boolean; email: boolean; guest: boolean; example: boolean }) {
   const router = useRouter();
+  const [open, setOpen] = useState(false);
   const [error, setError] = useState<string>();
   const [pending, start] = useTransition();
   const trySample = () => start(async () => {
@@ -37,11 +45,14 @@ export function SignIn({ google, composio, email, guest, example }: { google: bo
   });
   return (
     <div>
-      <SignInWays google={google} composio={composio} email={email} label="Build my wardrobe">
-        {example && <button type="button" className="link" onClick={trySample} disabled={pending} aria-busy={pending}>See an example</button>}
-      </SignInWays>
+      {open ? <SignInWays google={google} composio={composio} email={email} ask="Where do your order emails go?" back={() => setOpen(false)} /> : (
+        <div className="row">
+          <button type="button" className="button" onClick={() => setOpen(true)}>Build my wardrobe</button>
+          {example && <button type="button" className="link" onClick={trySample} disabled={pending} aria-busy={pending}>See an example</button>}
+        </div>
+      )}
       {error && <p className="error" role="alert">{error}</p>}
-      {google && <p className="small">{composio ? "" : "From your emails, DressUp only reads clothes you ordered or returned. "}<Link href="/privacy">Privacy</Link></p>}
+      <p className="small">From your emails, DressUp only reads clothes you ordered or returned. <Link href="/privacy">Privacy</Link></p>
     </div>
   );
 }

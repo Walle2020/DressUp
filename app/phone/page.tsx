@@ -16,7 +16,7 @@ export default async function Phone() {
       <h1>Add photos from this phone</h1>
       <Hue lines={[{ says: "Sign in here and I'll put everything in the same wardrobe.", sky: "mild" }]} />
       <p className="lead">Use the same account as on your computer.</p>
-      <SignInWays google={googleConfigured} composio={composioConfigured()} email={mailer.ready} label={googleConfigured ? "Sign in with Google" : "Sign in"} />
+      <SignInWays google={googleConfigured} composio={composioConfigured()} email={mailer.ready} ask="Sign in with" />
     </div>
   );
 }

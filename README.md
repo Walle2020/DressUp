@@ -48,7 +48,7 @@ While the consent screen is in Testing, only listed test users can connect, and 
 
 ## Sign in without Google
 
-People with iCloud, Outlook or any other address can sign in with a six-digit code sent by email. "Use another email" appears once this is set up.
+People with iCloud, Outlook or any other address can sign in with a six-digit code sent by email. "Another email" appears beside Gmail and iCloud Mail once this is set up.
 
 1. Create a [Resend](https://resend.com) account and verify a domain you own there. A `vercel.app` address cannot send email.
 2. Create an API key that can only send, and add it to Vercel as `RESEND_API_KEY`.
@@ -60,7 +60,7 @@ Each address can ask for 5 codes an hour, and each network for 15 (`lib/sign-in-
 
 Nothing to set up. Apple has no approval page an app like this can use, so someone creates an [app-specific password](https://support.apple.com/en-us/102654) and pastes it under **Your order emails**. DressUp scans three years of orders once over IMAP (`lib/icloud.ts`), using the password for each request and never saving or logging it. Six wrong passwords in an hour block further tries.
 
-Until emailed codes are set up, "Use iCloud instead" also lets people in without Google (`/icloud`). Apple accepting the password proves the address is theirs, so it signs them in and starts the scan. Sign-ins last 90 days, renewed by use.
+"iCloud Mail" also lets people in without Google (`/icloud`). Apple accepting the password proves the address is theirs, so it signs them in and starts the scan. Sign-ins last 90 days, renewed by use.
 
 ## Connect Gmail through Composio
 
