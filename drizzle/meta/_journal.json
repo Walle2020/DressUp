@@ -57,6 +57,13 @@
       "when": 1798590955349,
       "tag": "0007_common_sense",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1798591593588,
+      "tag": "0008_outfit_pictures",
+      "breakpoints": true
     }
   ]
 }

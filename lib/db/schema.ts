@@ -187,3 +187,13 @@ export const pick = pgTable("pick", {
   situation: text().notNull(),
   outfits: jsonb().$type<{ ids: string[]; why: string }[]>().notNull(),
 }, (t) => [primaryKey({ columns: [t.userId, t.day] })]);
+
+/** Pictures of outfits being worn. Each combination is paid for once, then reused. */
+export const look = pgTable("look", {
+  userId: userId(),
+  /** Which clothes it shows, and how they looked at the time (`lib/look.ts`). */
+  key: text().notNull(),
+  /** A small JPEG in base64. Null while it is being made, or if that failed. */
+  image: text(),
+  triedAt: timestamp("tried_at", { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [primaryKey({ columns: [t.userId, t.key] })]);

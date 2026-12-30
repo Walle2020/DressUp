@@ -5,9 +5,11 @@ import { Look } from "@/components/look";
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
 import { requireUser } from "@/lib/auth";
+import type { Garment } from "@/lib/db/schema";
 import { getGarments, getProfile, getVerdicts, getWears } from "@/lib/data";
 import { addDays, daysBetween, format, today } from "@/lib/dates";
 import { canUseAi, googleConfigured } from "@/lib/env";
+import { lookKey, lookUrl, readyLooks } from "@/lib/look";
 import { eventsOn, googleConnected, GoogleAccessError } from "@/lib/google";
 import { explain, GOOD_ENOUGH, suggest, type DayContext } from "@/lib/stylist/engine";
 import { RUNS_SHIFT } from "@/lib/person";
@@ -74,8 +76,17 @@ export default async function Today() {
     return take.length > 0 && <p>Take {new Intl.ListFormat("en").format(take)}.</p>;
   };
 
+  const ai = canUseAi(user) && !example;
+  /** The realistic picture of each outfit, if it has been made before. */
+  const pictures = async (outfits: Garment[][]) => {
+    if (!ai) return outfits.map(() => undefined);
+    const keys = outfits.map((o) => lookKey(o, profile.shopFor));
+    const ready = await readyLooks(user.id, keys);
+    return keys.map((key) => ({ ready: ready.has(key) ? lookUrl(key) : undefined }));
+  };
+  const [worn] = chosen.length ? await pictures([chosen]) : [];
+
   async function Options() {
-    const ai = canUseAi(user) && !example;
     const wardrobe = ai ? await understand(user.id, owned) : owned;
     const known = new Map(wardrobe.map((g) => [g.id, g]));
     const options: Chosen[] = ai
@@ -90,13 +101,15 @@ export default async function Today() {
         </div>
       );
     }
+    const outfits = options.map((o) => o.pieces.map((p) => known.get(p.id)!));
+    const real = await pictures(outfits);
     const barefoot = !wardrobe.some((g) => g.everyday && slotOf(g) === "shoes");
     return (
       <>
         {barefoot && <p className="note">You have no everyday shoes saved, so these outfits have none. <Link href="/wardrobe/basics">Tick a pair you own</Link></p>}
         <div className="looks">
           {options.map((o, i) => (
-            <Look key={o.pieces.map((p) => p.id).join()} title={i ? "Or something different" : "Best for today"} garments={o.pieces.map((p) => known.get(p.id)!)} actions={
+            <Look key={o.pieces.map((p) => p.id).join()} title={i ? "Or something different" : "Best for today"} garments={outfits[i]} real={real[i]} actions={
               <>
                 <ActionButton action={chooseOutfit.bind(null, day, o.pieces.map((p) => p.id))}>Wear this</ActionButton>
                 <NotForMe pieces={o.pieces.map(({ id, name }) => ({ id, name }))} action={turnDown.bind(null, day, occasion.key, o.pieces.map((p) => p.id))} />
@@ -133,7 +146,7 @@ export default async function Today() {
 
         {chosen.length > 0 ? (
           <div className="looks">
-            <Look title="You're wearing" garments={chosen} actions={<ActionButton className="button quiet" action={clearOutfit.bind(null, day)}>Choose something else</ActionButton>}>
+            <Look title="You're wearing" garments={chosen} real={worn} actions={<ActionButton className="button quiet" action={clearOutfit.bind(null, day)}>Choose something else</ActionButton>}>
               {tips(chosen)}
             </Look>
           </div>

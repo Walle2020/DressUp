@@ -1,15 +1,16 @@
 import "server-only";
-import { sql } from "drizzle-orm";
+import { and, eq, sql } from "drizzle-orm";
 import { getDb, schema } from "./db";
 
 const { aiUse } = schema;
 
-/** What one person can have read in a calendar month. Enough for a first import of three years of orders and a year of photos. */
-export const MONTHLY = { mail: 1000, photo: 1000, style: 400 };
+/** What one person can use in a calendar month. `look` is pictures of outfits, the dearest: two a day. Enough for a first import of three years of orders and a year of photos. */
+export const MONTHLY = { mail: 1000, photo: 1000, style: 400, look: 62 };
 export type Quota = keyof typeof MONTHLY;
 export const OVER = {
   mail: "You've reached this month's limit for reading emails and receipts. It starts again next month.",
   style: "",
+  look: "You've had this month's realistic pictures. New ones start again next month.",
   photo: "You've reached this month's limit for reading photos. It starts again next month.",
 };
 
@@ -24,4 +25,10 @@ export async function useQuota(userId: string, kind: Quota, n: number, now = new
       setWhere: sql`${aiUse.used} + ${n} <= ${MONTHLY[kind]}`,
     }).returning();
   return rows.length > 0;
+}
+
+/** Returns what was counted for something that was refused before it cost anything. */
+export async function giveBack(userId: string, kind: Quota, n: number, now = new Date()) {
+  await (await getDb()).update(aiUse).set({ used: sql`greatest(0, ${aiUse.used} - ${n})` })
+    .where(and(eq(aiUse.userId, userId), eq(aiUse.month, now.toISOString().slice(0, 7)), eq(aiUse.kind, kind)));
 }

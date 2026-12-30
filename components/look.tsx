@@ -4,16 +4,17 @@ import type { Garment } from "@/lib/db/schema";
 import { slotOf, type Slot } from "@/lib/wardrobe";
 import { Figure } from "./figure";
 import { GarmentArt } from "./garment-art";
+import { Worn } from "./worn";
 
 const ORDER: Slot[] = ["outer", "layer", "top", "dress", "bottom", "shoes", "accessory"];
 
-/** One outfit put together, with the pieces it is made of beside it. */
-export function Look({ title, garments, actions, children }: { title: string; garments: Garment[]; actions?: ReactNode; children?: ReactNode }) {
+/** One outfit put together, with the pieces it is made of beside it. With `real`, the drawing gives way to a realistic picture. */
+export function Look({ title, garments, real, actions, children }: { title: string; garments: Garment[]; real?: { ready?: string }; actions?: ReactNode; children?: ReactNode }) {
   const pieces = [...garments].sort((a, b) => ORDER.indexOf(slotOf(a)) - ORDER.indexOf(slotOf(b)));
   return (
     <article className="look">
       <div className="outfit">
-        <Figure pieces={pieces} />
+        {real ? <Worn ids={pieces.map((g) => g.id)} ready={real.ready} label={`Worn together: ${pieces.map((g) => g.name).join(", ")}`}><Figure pieces={pieces} /></Worn> : <Figure pieces={pieces} />}
         <ul>
           {pieces.map((g) => <li key={g.id}><Link href={`/wardrobe/${g.id}`} tabIndex={-1} aria-hidden="true"><GarmentArt {...g} decorative /></Link></li>)}
         </ul>
