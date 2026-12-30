@@ -9,12 +9,12 @@ import * as schema from "./db/schema";
 const h = vi.hoisted(() => ({ db: undefined as unknown, ask: vi.fn(), fetch: vi.fn() }));
 vi.mock("server-only", () => ({}));
 vi.mock("./db", async () => ({ getDb: async () => h.db, schema: await import("./db/schema") }));
-vi.mock("ai", async (original) => ({ ...(await original<typeof import("ai")>()), generateText: h.ask }));
+vi.mock("ai", async (original) => ({ ...(await original<typeof import("ai")>()), generateText: h.ask, gateway: { getCredits: async () => ({ balance: "4.20" }) } }));
 vi.mock("./fetch-picture", () => ({ fetchPicture: h.fetch }));
 
 import { getGarments, getImportHistory, unpictured } from "./data";
 import { MONTHLY } from "./quota";
-import { brief, MAX_TRIES, pictureGarment } from "./studio";
+import { brief, MAX_TRIES, pictureGarment, studioHealth } from "./studio";
 
 const { garment, aiUse } = schema;
 type New = typeof garment.$inferInsert;
@@ -87,8 +87,10 @@ describe("a garment's picture", () => {
     expect(await pictureGarment("ana", "a")).toMatchObject({ stop: true });
     expect(await used()).toBe(0);
     expect((await row("a")).pictureTries).toBe(0);
+    expect(await studioHealth()).toEqual({ credit: true, made: 0, problems: { 402: 1 } });
     makes = () => ({ files: [{ mediaType: "image/png", uint8Array: png }] });
     expect(await pictureGarment("ana", "a")).toEqual({ made: true });
+    expect(await studioHealth()).toEqual({ credit: true, made: 1, problems: {} });
   });
 
   it("is given up on after a few failures", async () => {

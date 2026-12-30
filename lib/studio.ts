@@ -1,6 +1,6 @@
 import "server-only";
-import { generateText } from "ai";
-import { and, eq, isNull, lt, ne, or, sql } from "drizzle-orm";
+import { gateway, generateText } from "ai";
+import { and, count, eq, isNull, lt, ne, or, sql } from "drizzle-orm";
 import sharp from "sharp";
 import { getDb, schema } from "./db";
 import type { Garment } from "./db/schema";
@@ -61,7 +61,7 @@ async function make(g: Garment): Promise<string> {
     model: STUDIO_MODEL,
     maxRetries: 0,
     abortSignal: AbortSignal.timeout(45_000),
-    providerOptions: { gateway: { disallowPromptTraining: true }, google: { responseModalities: ["image"], imageConfig: { aspectRatio: "4:5", imageSize: "1K" }, thinkingLevel: "minimal", store: false } },
+    providerOptions: { gateway: { disallowPromptTraining: true }, google: { responseModalities: ["image"], responseFormat: [{ type: "image", aspectRatio: "4:5", imageSize: "1K", mimeType: "image/png" }], thinkingLevel: "minimal" } },
     messages: [{ role: "user", content: [
       { type: "text", text: brief(g, details, Boolean(shop)) },
       ...(shop ? [{ type: "file" as const, data: shop, mediaType: "image/jpeg" }] : []),
@@ -86,7 +86,7 @@ export async function pictureGarment(userId: string, id: string): Promise<Studio
       or(isNull(garment.pictureAt), lt(garment.pictureAt, new Date(Date.now() - STALE_MS)))))
     .returning();
   if (!g) return { made: false };
-  const release = (refund: boolean) => db.update(garment).set({ pictureAt: null, ...(refund && { pictureTries: sql`greatest(0, ${garment.pictureTries} - 1)` }) }).where(mine);
+  const release = (refund: boolean, pictureProblem: string | null = null) => db.update(garment).set({ pictureAt: null, pictureProblem, ...(refund && { pictureTries: sql`greatest(0, ${garment.pictureTries} - 1)` }) }).where(mine);
 
   if (!(await useQuota(userId, "picture", 1))) {
     await release(true);
@@ -95,7 +95,7 @@ export async function pictureGarment(userId: string, id: string): Promise<Studio
   try {
     const picture = await make(g);
     // Someone may have changed the garment, or asked for the drawing, in the meantime.
-    const kept = await db.update(garment).set({ picture, pictureAt: null })
+    const kept = await db.update(garment).set({ picture, pictureAt: null, pictureProblem: null })
       .where(and(mine, isNull(garment.picture), eq(garment.name, g.name), eq(garment.kind, g.kind), eq(garment.color, g.color), eq(garment.pattern, g.pattern))).returning({ id: garment.id });
     if (!kept.length) await release(false);
     return { made: kept.length > 0 };
@@ -104,10 +104,25 @@ export async function pictureGarment(userId: string, id: string): Promise<Studio
     console.error("Garment not pictured", status ?? "", error instanceof Error ? error.message : error);
     // A refusal costs nothing. Anything that failed later may have been paid for.
     const refused = Boolean(status && status < 500 && status !== 408);
-    await release(refused && status !== 400);
+    await release(refused && status !== 400, String(status ?? (error instanceof Error ? error.name : "unknown")).slice(0, 40));
     if (refused) await giveBack(userId, "picture", 1);
     if (status && [401, 402, 403].includes(status)) return { error: "Realistic pictures of your clothes are waiting for this site's owner to add credit to AI Gateway in Vercel.", stop: true };
     if (status === 429) return { error: "Too many pictures at once. The rest are made next time you visit.", stop: true };
     return { made: false };
   }
+}
+
+let looked: { at: number; credit: boolean | null } | undefined;
+
+/** How picture making is going across the site, in numbers only, for finding out why drawings stay drawings. */
+export async function studioHealth() {
+  if (!looked || Date.now() - looked.at > 60_000) {
+    const credit = await gateway.getCredits().then((c) => Number(c.balance) > 0, (error) => { console.error("Credit not known", refusal(error) ?? ""); return null; });
+    looked = { at: Date.now(), credit };
+  }
+  const mine = and(eq(garment.status, "owned"), ne(garment.source, "sample"));
+  const db = await getDb();
+  const [{ made }] = await db.select({ made: count() }).from(garment).where(and(mine, sql`${garment.picture} like 'data:%'`));
+  const failed = await db.select({ problem: garment.pictureProblem, n: count() }).from(garment).where(and(mine, isNull(garment.picture), sql`${garment.pictureProblem} is not null`)).groupBy(garment.pictureProblem);
+  return { credit: looked.credit, made, problems: Object.fromEntries(failed.map((f) => [f.problem, f.n])) };
 }

@@ -146,6 +146,8 @@ export const garment = pgTable("garment", {
   picture: text(),
   pictureTries: integer("picture_tries").notNull().default(0),
   pictureAt: timestamp("picture_at", { withTimezone: true }),
+  /** Why the last attempt failed: the gateway's status code, or a word. */
+  pictureProblem: text("picture_problem"),
   source: text().$type<"gmail" | "receipt" | "photo" | "manual" | "sample">().notNull(),
   // Imports arrive as "review": an order can be a gift or a return, so the owner confirms each one.
   // "returned" is a return whose purchase has not been read yet. It is never shown.
