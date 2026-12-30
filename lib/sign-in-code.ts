@@ -1,26 +1,16 @@
 import "server-only";
-import { createHmac } from "node:crypto";
-import { and, count, eq, gt, lt } from "drizzle-orm";
 import { getAuth } from "./auth";
-import { getDb, schema } from "./db";
 import { mailer } from "./env";
+import { noteTry, triesOf } from "./limit";
 
-const { codeRequest } = schema;
-const HOUR = 3_600_000;
 /** Codes in an hour, so that nobody can flood an inbox or use up the day's emails. */
 const HOURLY = { email: 5, ip: 15 };
 
-/** Counts requests without keeping the address itself. */
-const mark = (kind: string, value: string) => createHmac("sha256", process.env.BETTER_AUTH_SECRET ?? "local").update(`${kind}:${value}`).digest("hex");
-
 /** Written down first and counted after, so requests side by side cannot slip through. */
 async function tooMany(email: string, ip: string): Promise<boolean> {
-  const db = await getDb();
-  const keys = [[mark("email", email), HOURLY.email], [mark("ip", ip), HOURLY.ip]] as const;
-  await db.delete(codeRequest).where(lt(codeRequest.at, new Date(Date.now() - 24 * HOUR)));
-  await db.insert(codeRequest).values(keys.map(([key]) => ({ key })));
-  const counts = await Promise.all(keys.map(([key]) => db.select({ n: count() }).from(codeRequest).where(and(eq(codeRequest.key, key), gt(codeRequest.at, new Date(Date.now() - HOUR))))));
-  return counts.some(([{ n }], i) => n > keys[i][1]);
+  await noteTry("email", email);
+  await noteTry("ip", ip);
+  return (await triesOf("email", email)) > HOURLY.email || (await triesOf("ip", ip)) > HOURLY.ip;
 }
 
 /** Emails a sign-in code. Returns what to tell the person if it was not sent. */

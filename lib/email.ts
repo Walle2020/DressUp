@@ -33,8 +33,12 @@ export function htmlToReceiptText(html: string): string {
 const MAX_CHARS = 16_000;
 
 export function receiptText(payload: MailPart): string {
-  const html = findBody(payload, "text/html");
-  const text = html ? htmlToReceiptText(html) : (findBody(payload, "text/plain") ?? "");
+  return bodyText(findBody(payload, "text/html"), findBody(payload, "text/plain"));
+}
+
+/** Shops put the detail in the HTML version, when there is one. */
+export function bodyText(html: string | null, plain: string | null): string {
+  const text = html ? htmlToReceiptText(html) : (plain ?? "");
   return text.replace(/\n{3,}/g, "\n\n").slice(0, MAX_CHARS);
 }
 

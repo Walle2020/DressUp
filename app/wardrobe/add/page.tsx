@@ -4,13 +4,14 @@ import { SignInWays } from "@/components/sign-in";
 import { AccessNote, ConnectionResult } from "@/components/connection";
 import { GarmentArt } from "@/components/garment-art";
 import { GarmentFields } from "@/components/garment-fields";
-import { AfterMail, MailStep } from "@/components/mail";
+import { AfterMail, ICloudStep, MailStep } from "@/components/mail";
 import { PhotoImport } from "@/components/photos";
 import { requireUser } from "@/lib/auth";
 import { basicsFor } from "@/lib/basics";
 import { composioConfigured } from "@/lib/composio";
 import { getGarments, getProfile } from "@/lib/data";
 import { canUseAi, googleConfigured, mailer, missingGoogle } from "@/lib/env";
+import { isAppleMail } from "@/lib/orders";
 import { googleConnected, hasGoogle } from "@/lib/google";
 import { Hue } from "@/components/hue";
 import { spoken } from "@/lib/stylist/remarks";
@@ -37,11 +38,13 @@ export default async function Add({ searchParams }: { searchParams: Promise<{ go
   const nothing = Boolean(connected && mailCheckedAt) && !garments.some((g) => g.source === "gmail");
   const basics = basicsFor(shopFor).map(([, items]) => items);
   const peek = [basics[0][0], basics[1][0], basics[2][0], basics[0][5]].filter((b) => b);
-  // Someone who signed in with another email starts with photos. Gmail is there if they shop with it.
-  const elsewhere = !guest && !member;
+  const apple = !guest && isAppleMail(user.email);
+  const icloud = (main: boolean) => ai && !guest && <ICloudStep email={user.email} main={main} seed={Math.random()} />;
+  // Someone with neither Gmail nor iCloud starts with photos.
+  const elsewhere = !guest && !member && !apple;
   const orders = (
     <li key="orders">
-      <h2>{elsewhere ? "Order emails in Gmail" : "Your order emails"}</h2>
+      <h2>Your order emails</h2>
       {guest ? (
         <>
           <p>Sign in, and DressUp finds the clothes in your order emails.</p>
@@ -49,13 +52,14 @@ export default async function Add({ searchParams }: { searchParams: Promise<{ go
             ? <SignInWays google={googleConfigured} composio={composio} email={mailer.ready} label={googleConfigured ? "Sign in with Google" : "Sign in"} />
             : <NoGoogle />}
         </>
-      ) : !googleConfigured ? <NoGoogle />
-        : connected ? <MailStep checked={checked} starting={starting} composio={composio} nothing={nothing} seed={Math.random()} />
+      ) : connected ? <><MailStep checked={checked} starting={starting} composio={composio} nothing={nothing} seed={Math.random()} />{icloud(nothing)}</>
         : (
           <>
-            <p>{elsewhere ? "Only if you shop with a Gmail address. Otherwise, skip this." : `DressUp reads three years of orders and returns, and keeps the clothes, not the emails.${composio ? "" : " If Google shows a box beside Gmail, tick it."}`}</p>
-            <GoogleButton mode="connect" composio={composio}>Connect Gmail</GoogleButton>
-            {composio && <AccessNote app="Gmail" />}
+            <p>DressUp reads three years of orders and returns, and keeps the clothes, not the emails.{!apple && googleConfigured && !composio && " If Google shows a box beside Gmail, tick it."}</p>
+            {apple && icloud(true)}
+            {googleConfigured ? <GoogleButton mode="connect" composio={composio} quiet={apple}>Connect Gmail</GoogleButton> : !ai && <NoGoogle />}
+            {composio && googleConfigured && <AccessNote app="Gmail" />}
+            {!apple && icloud(false)}
           </>
         )}
     </li>

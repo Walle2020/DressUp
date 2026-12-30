@@ -8,6 +8,7 @@ import { trustedImage } from "./email";
 import { extractFromReceipt, type ExtractedItem, type ExtractedReceiptItem } from "./extract";
 import { GoogleAccessError, GoogleSetupError, listReceipts } from "./google";
 import { mailSince, type ImportResult } from "./mail";
+import { mentionsClothes } from "./orders";
 import { OVER, useQuota } from "./quota";
 import { reconcile } from "./receipts";
 
@@ -54,49 +55,68 @@ export async function saveImport(
   };
 }
 
+interface Mail { from: string; subject: string; date: string; text: string }
+
+/** Which of these emails have not been read before. */
+export async function unread(userId: string, ids: string[]): Promise<string[]> {
+  if (!ids.length) return [];
+  const done = await (await getDb()).select({ id: importedEmail.messageId }).from(importedEmail)
+    .where(and(eq(importedEmail.userId, userId), inArray(importedEmail.messageId, ids)));
+  const seen = new Set(done.map((d) => d.id));
+  return ids.filter((id) => !seen.has(id));
+}
+
+/** Reads the clothes in a few emails and saves them. */
+async function takeIn(userId: string, ids: string[], open: (id: string) => Promise<Mail>, source: "gmail" | "receipt", worthIt = (_: Mail) => true) {
+  const read = await Promise.allSettled(
+    ids.map(async (id) => {
+      const mail = await open(id);
+      const items = mail.text && worthIt(mail) ? await extractFromReceipt(`From: ${mail.from}\nSubject: ${mail.subject}\n\n${mail.text}`) : [];
+      return { id, mail, items };
+    }),
+  );
+  const known = await getImportHistory(userId);
+  const sum = { found: 0, returned: 0, failed: 0 };
+  for (const result of read) {
+    if (result.status === "rejected") {
+      if (result.reason instanceof GoogleAccessError) throw result.reason;
+      console.error("Receipt could not be read", result.reason);
+      sum.failed++;
+      continue;
+    }
+    const { id, mail, items } = result.value;
+    const saved = await saveImport(userId, known, items, mail.date, { source, image: (i) => trustedImage(i.imageUrl, mail.text) }, id);
+    sum.found += saved.found;
+    sum.returned += saved.returned;
+  }
+  return sum;
+}
+
+/** One bad receipt should not stop the scan, but a whole batch failing means the service is down. */
+const down = (failed: number, of: number) => failed >= 3 && failed === of;
+const UNREADABLE = { error: "The receipts were found but could not be read. Try again in a few minutes." };
+
 /** Reads one page of order emails, skipping any already read. */
 export async function readMail(userId: string, through: Date | null, pageToken?: string): Promise<ImportResult> {
-  const db = await getDb();
   try {
     const page = await listReceipts(mailSince(through), pageToken);
-    const done = page.ids.length
-      ? await db.select({ id: importedEmail.messageId }).from(importedEmail)
-          .where(and(eq(importedEmail.userId, userId), inArray(importedEmail.messageId, page.ids)))
-      : [];
-    const fresh = page.ids.filter((id) => !done.some((d) => d.id === id));
+    const fresh = await unread(userId, page.ids);
     if (!(await useQuota(userId, "mail", fresh.length))) return { error: OVER.mail };
-    const read = await Promise.allSettled(
-      fresh.map(async (id) => {
-        const mail = await page.read(id);
-        const items = mail.text ? await extractFromReceipt(`From: ${mail.from}\nSubject: ${mail.subject}\n\n${mail.text}`) : [];
-        return { id, mail, items };
-      }),
-    );
-    const known = await getImportHistory(userId);
-    let found = 0;
-    let returned = 0;
-    let failed = 0;
-    for (const result of read) {
-      if (result.status === "rejected") {
-        if (result.reason instanceof GoogleAccessError) throw result.reason;
-        console.error("Receipt could not be read", result.reason);
-        failed++;
-        continue;
-      }
-      const { id, mail, items } = result.value;
-      const saved = await saveImport(userId, known, items, mail.date, { source: "gmail", image: (i) => trustedImage(i.imageUrl, mail.text) }, id);
-      found += saved.found;
-      returned += saved.returned;
-    }
-    // One bad receipt should not stop the scan, but a whole batch failing means the service is down.
-    if (failed >= 3 && failed === fresh.length) {
-      return { error: "The receipts were found but could not be read. Try again in a few minutes." };
-    }
-    return { found, returned, checked: page.ids.length, failed, next: page.nextPageToken };
+    const sum = await takeIn(userId, fresh, page.read, "gmail");
+    return down(sum.failed, fresh.length) ? UNREADABLE : { ...sum, checked: page.ids.length, next: page.nextPageToken };
   } catch (error) {
     if (error instanceof GoogleAccessError) return { error: "Google access has expired. Connect Gmail again.", reconnect: true };
     console.error("Gmail scan failed", error);
     if (error instanceof GoogleSetupError) return { error: "This site cannot read Gmail yet. Its owner needs to enable the Gmail API in Google Cloud." };
     return { error: "Gmail is not responding. Try again in a few minutes." };
   }
+}
+
+/** Reads a few iCloud emails, already opened. Only those that mention clothes go to the AI and count towards the month. */
+export async function readICloud(userId: string, mails: { id: string; mail: Mail | null }[]): Promise<ImportResult> {
+  const opened = new Map(mails.flatMap(({ id, mail }) => (mail ? [[id, mail] as const] : [])));
+  const worthIt = (m: Mail) => mentionsClothes(`${m.subject} ${m.text}`);
+  if (!(await useQuota(userId, "mail", [...opened.values()].filter(worthIt).length))) return { error: OVER.mail };
+  const sum = await takeIn(userId, [...opened.keys()], async (id) => opened.get(id)!, "receipt", worthIt);
+  return down(sum.failed, opened.size) ? UNREADABLE : { ...sum, failed: sum.failed + mails.length - opened.size, checked: mails.length };
 }

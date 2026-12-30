@@ -1,3 +1,4 @@
+import { inFront } from "./in-front";
 import { BATCH, cropArea, LANES, newest, readingSize, samePicture, THUMB, type Box, type PhotoResult } from "./photos";
 
 /**
@@ -30,12 +31,6 @@ const EMPTY: RunState = { working: false, total: 0, done: 0, found: 0, again: 0,
 const GIVE_UP_MS = 120_000;
 const wait = (ms: number) => new Promise((done) => setTimeout(done, ms));
 
-/** A phone pauses the page and cuts its requests when someone switches apps or locks the screen. */
-const inFront = () => new Promise<void>((done) => {
-  if (!document.hidden) return done();
-  const look = () => { if (!document.hidden) { document.removeEventListener("visibilitychange", look); done(); } };
-  document.addEventListener("visibilitychange", look);
-});
 
 function draw(image: ImageBitmap, area: Size & { x: number; y: number }, width: number, height: number) {
   const canvas = document.createElement("canvas");

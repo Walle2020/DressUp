@@ -5,7 +5,9 @@ import { usePathname, useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { GoogleButton } from "@/components/client";
 import { HueAtWork, Working } from "@/components/working";
+import { inFront } from "@/lib/in-front";
 import type { ImportResult } from "@/lib/mail";
+import { appPassword, isAppleMail, MAIL_BATCH, type MailRef } from "@/lib/orders";
 
 const CHECK_NOW = "dressup:check-mail";
 const STOP = "dressup:stop-mail";
@@ -22,8 +24,8 @@ const ask = async (body: object): Promise<ImportResult> => {
 };
 const items = (n: number) => `${n} ${n === 1 ? "item" : "items"}`;
 
-type Outcome = { asked: boolean; stopped?: boolean; error?: string; reconnect?: boolean } & Totals;
-type State = { progress?: Totals; result?: Outcome };
+type Outcome = { asked: boolean; icloud?: boolean; stopped?: boolean; error?: string; reconnect?: boolean } & Totals;
+type State = { progress?: Totals & { icloud?: boolean; of?: number }; result?: Outcome };
 
 /** Shared by the bar in the layout and the page for building a wardrobe. */
 let state: State = {};
@@ -32,6 +34,53 @@ const listeners = new Set<() => void>();
 const update = (next: State) => { state = next; listeners.forEach((l) => l()); };
 const subscribe = (l: () => void) => { listeners.add(l); return () => { listeners.delete(l); }; };
 const useMail = () => useSyncExternalStore(subscribe, () => state, () => IDLE);
+
+/** Reads every order email in iCloud Mail, once. The password stays in this function and goes when it ends. */
+async function scanICloud(email: string, password: string, refresh: () => void): Promise<void> {
+  const t: Totals = { checked: 0, found: 0, returned: 0, failed: 0 };
+  let stopped = false;
+  const stop = () => { stopped = true; };
+  const send = async (emails?: MailRef[]): Promise<ImportResult | { emails: MailRef[] }> => {
+    for (let tries = 0; ; tries++) {
+      await inFront();
+      let away = false;
+      const look = () => { away ||= document.hidden; };
+      document.addEventListener("visibilitychange", look);
+      const res = await fetch("/api/icloud", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ email, password, emails }) }).catch(() => null);
+      document.removeEventListener("visibilitychange", look);
+      const body = await res?.json().catch(() => null);
+      if (body && res!.status < 500) return body;
+      // Cut off by switching apps says nothing about the service, so that does not count as a try.
+      if (!res && away) { tries--; continue; }
+      if (tries >= 1) return body ?? { error: "The connection dropped. Anything already found is saved." };
+      await new Promise((done) => setTimeout(done, 2000));
+    }
+  };
+  const work = async () => {
+    window.addEventListener(STOP, stop);
+    update({ progress: { ...t, icloud: true } });
+    let error: string | undefined;
+    const list = await send();
+    if ("error" in list) error = list.error;
+    else if ("emails" in list) {
+      const of = list.emails.length;
+      for (let i = 0; i < of && !stopped; i += MAIL_BATCH) {
+        update({ progress: { ...t, icloud: true, of } });
+        const page = await send(list.emails.slice(i, i + MAIL_BATCH));
+        if ("error" in page) { error = page.error; break; }
+        if ("emails" in page) break;
+        for (const k of ["checked", "found", "returned", "failed"] as const) t[k] += page[k];
+        if (page.found && window.location.pathname === "/wardrobe/add") refresh();
+      }
+    }
+    window.removeEventListener(STOP, stop);
+    update({ result: { ...t, error, asked: true, icloud: true, stopped } });
+    refresh();
+  };
+  const busy = () => update({ result: { ...t, asked: true, icloud: true, error: "Your other emails are still being read. Try again when that has finished." } });
+  if (navigator.locks) await navigator.locks.request(LOCK, { ifAvailable: true }, async (lock) => { if (lock) await work(); else busy(); });
+  else await work();
+}
 
 /** Lives in the layout, so a check keeps going while someone moves around the site. */
 export function MailCheck({ due, composio }: { due: boolean; composio: boolean }) {
@@ -100,13 +149,13 @@ export function MailCheck({ due, composio }: { due: boolean; composio: boolean }
     return (
       <div className="mail"><div className="wide">
         <HueAtWork />
-        <p role="status">{progress.checked ? `${progress.checked} emails read, ${items(progress.found)} found` : "Looking through your order emails"}</p>
+        <p role="status">{progress.checked ? `${progress.checked}${progress.of ? ` of ${progress.of}` : ""} emails read, ${items(progress.found)} found` : "Looking through your order emails"}</p>
         <button type="button" className="link" onClick={halt}>Stop</button>
       </div></div>
     );
   }
   if (!result) return null;
-  const { found, returned, failed, error, reconnect, stopped, asked } = result;
+  const { found, returned, failed, error, reconnect, stopped, asked, icloud } = result;
   const news = found + returned > 0;
   // A check nobody asked for stays quiet unless there is something to say.
   if (!news && !reconnect && !stopped && !asked) return null;
@@ -115,8 +164,8 @@ export function MailCheck({ due, composio }: { due: boolean; composio: boolean }
       <p role={error ? "alert" : "status"}>
         {found > 0 ? `Found ${items(found)} in your order emails.` : returned > 0 ? "A return email matches something in your wardrobe." : !error && !stopped && "No new clothes in your email."}
         {found > 0 && returned > 0 && ` ${returned} may have gone back.`}
-        {failed > 0 && ` ${failed} ${failed === 1 ? "email" : "emails"} could not be read and will be tried again.`}
-        {stopped && " Stopped. It carries on in a few hours, or you can turn it off under You."}
+        {failed > 0 && ` ${failed} ${failed === 1 ? "email" : "emails"} could not be read${icloud ? "" : " and will be tried again"}.`}
+        {stopped && (icloud ? " Stopped." : " Stopped. It carries on in a few hours, or you can turn it off under You.")}
         {error && ` ${error}`}
       </p>
       <span className="row">
@@ -132,8 +181,10 @@ const checkNow = () => window.dispatchEvent(new Event(CHECK_NOW));
 
 /** The first step of building a wardrobe. It starts by itself as soon as someone has signed in. */
 export function MailStep({ checked, starting, composio, nothing, seed }: { checked: string | null; starting: boolean; composio: boolean; nothing: boolean; seed: number }) {
-  const { progress, result } = useMail();
-  if (progress || (starting && !result)) {
+  const { progress: now, result: last } = useMail();
+  // The iCloud scan says its own piece, just below.
+  const [progress, result] = [now?.icloud ? undefined : now, last?.icloud ? undefined : last];
+  if (progress || (starting && !last)) {
     return (
       <div className="stack">
         <Working job="mail" seed={seed} />
@@ -162,6 +213,63 @@ export function MailStep({ checked, starting, composio, nothing, seed }: { check
       </p>
       <button type="button" className="link" onClick={checkNow}>Check again</button>
     </>
+  );
+}
+
+/** Kept so that a wrong password does not mean typing the address again. */
+let mailbox: string | undefined;
+
+/** Finds receipts in iCloud Mail. Apple has no "allow" button for this, so it takes a password made for the purpose. */
+export function ICloudStep({ email, main, seed }: { email: string; main: boolean; seed: number }) {
+  const router = useRouter();
+  const { progress, result } = useMail();
+  const [open, setOpen] = useState(false);
+  const [problem, setProblem] = useState<string>();
+  if (progress?.icloud) {
+    return (
+      <div className="stack">
+        <Working job="mail" seed={seed} />
+        <progress aria-label="Reading your iCloud emails" {...(progress.of && { max: progress.of, value: progress.checked })} />
+        <p role="status">{progress.of ? `${progress.checked} of ${progress.of} emails read, ${items(progress.found)} found so far.` : "Looking for order emails from the last three years."} If you switch apps, it carries on when you come back.</p>
+        <div><button type="button" className="link" onClick={halt}>Stop</button></div>
+      </div>
+    );
+  }
+  const done = result?.icloud ? result : undefined;
+  if (done && !done.error) {
+    return (
+      <>
+        <p role="status">
+          {done.found ? `${items(done.found)} found in ${done.checked} iCloud emails.` : done.checked ? `${done.checked} iCloud emails read, and nothing new in them.` : "No new order emails in iCloud."}
+          {done.failed > 0 && ` ${done.failed} could not be read.`}
+        </p>
+        <p>DressUp has forgotten the password. You can now delete it at <a href="https://account.apple.com" target="_blank" rel="noopener">account.apple.com</a>.</p>
+      </>
+    );
+  }
+  if (!open && !done) return <button type="button" className={main ? "button" : "link"} disabled={Boolean(progress)} onClick={() => setOpen(true)}>{main ? "Scan my iCloud Mail" : "My receipts are in iCloud"}</button>;
+  return (
+    <form className="icloud" onSubmit={(e) => {
+      e.preventDefault();
+      const form = new FormData(e.currentTarget);
+      const password = appPassword(String(form.get("app-code")));
+      if (!password) return setProblem("That isn't an app-specific password. It has 16 lower-case letters, like abcd-efgh-ijkl-mnop.");
+      setProblem(undefined);
+      mailbox = String(form.get("mailbox")).trim();
+      void scanICloud(mailbox, password, () => router.refresh());
+    }}>
+      <p>Apple gives you a separate password for this. It takes about two minutes.</p>
+      <ol>
+        <li>Sign in at <a href="https://account.apple.com" target="_blank" rel="noopener">account.apple.com</a>.</li>
+        <li>Under <strong>Sign-In and Security</strong>, choose <strong>App-Specific Passwords</strong>.</li>
+        <li>Make one called DressUp and paste it here.</li>
+      </ol>
+      <label className="field">iCloud email address<input name="mailbox" type="email" required autoComplete="email" defaultValue={mailbox ?? (isAppleMail(email) ? email : "")} placeholder="you@icloud.com" /></label>
+      <label className="field">App-specific password<input name="app-code" type="text" required autoComplete="off" autoCapitalize="none" autoCorrect="off" spellCheck={false} placeholder="abcd-efgh-ijkl-mnop" /></label>
+      {(problem ?? done?.error) && <p className="error" role="alert">{problem ?? done?.error}</p>}
+      <div className="row"><button className="button">Scan once</button></div>
+      <p className="small">This password can open your whole mailbox. DressUp uses it for one scan, looks only for order and return emails, and never saves it. Don&apos;t enter your normal Apple password.</p>
+    </form>
   );
 }
 

@@ -49,8 +49,8 @@ export function CityForm() {
 }
 
 /** `composio` connects one service through Composio. Without it, Google sign-in covers both at once. */
-export function GoogleButton({ mode, composio, app = "gmail", children }: {
-  mode: "sign-in" | "connect"; composio: boolean; app?: GoogleApp; children: ReactNode;
+export function GoogleButton({ mode, composio, app = "gmail", quiet = false, children }: {
+  mode: "sign-in" | "connect"; composio: boolean; app?: GoogleApp; quiet?: boolean; children: ReactNode;
 }) {
   const [error, setError] = useState<string>();
   const [pending, start] = useTransition();
@@ -73,7 +73,7 @@ export function GoogleButton({ mode, composio, app = "gmail", children }: {
   });
   return (
     <>
-      <button type="button" className="button" onClick={go} disabled={pending} aria-busy={pending}>{children}</button>
+      <button type="button" className={quiet ? "link" : "button"} onClick={go} disabled={pending} aria-busy={pending}>{children}</button>
       {error && <p className="error" role="alert">{error}</p>}
     </>
   );

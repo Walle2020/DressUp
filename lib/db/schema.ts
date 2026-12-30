@@ -61,7 +61,7 @@ export const verification = pgTable("verification", {
   updatedAt,
 }, (t) => [index("verification_identifier_idx").on(t.identifier)]);
 
-/** When sign-in codes were asked for, by scrambled address. Cleared after a day. */
+/** Tries that are limited by the hour, such as asking for sign-in codes (`lib/limit.ts`). Scrambled, and cleared after a day. */
 export const codeRequest = pgTable("code_request", {
   id: integer().primaryKey().generatedAlwaysAsIdentity(),
   key: text().notNull(),
