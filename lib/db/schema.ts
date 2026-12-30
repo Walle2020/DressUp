@@ -147,6 +147,8 @@ export const garment = pgTable("garment", {
   orderNumber: text("order_number"),
   /** How many of the owner's photos it appears in: evidence that it is worn, not just bought. */
   seen: integer().notNull().default(0),
+  /** Similar clothes the owner said are not this one, so it is not asked again. */
+  apart: jsonb().$type<string[]>().notNull().default([]),
   createdAt,
 }, (t) => [index("garment_user_idx").on(t.userId, t.status)]);
 

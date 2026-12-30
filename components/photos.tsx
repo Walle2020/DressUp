@@ -81,10 +81,25 @@ function useDrop(active: boolean, take: (files: File[]) => void) {
 export function PhotoImport({ disabled, account }: { disabled: boolean; account: string }) {
   const run = useRun();
   const router = useRouter();
-  useEffect(() => { if (run.found) router.refresh(); }, [run.found, router]);
+  /** Photos taken one by one can each be a run of their own, so what any of them found is remembered. */
+  const gained = useRef(false);
+  useEffect(() => { if (run.found) { gained.current = true; router.refresh(); } }, [run.found, router]);
   const { working, total, done, found, again, repeats, before, unread, older, asks, finds, error } = run;
   const [handing, setHanding] = useState(false);
-  const [shots, setShots] = useState(0);
+  /** Which closet picture comes next, and whether that round is under way. */
+  const [step, setStep] = useState(0);
+  const [touring, setTouring] = useState(false);
+  /** They said they are done, so their wardrobe opens as soon as there is nothing left to read. */
+  const [leaving, setLeaving] = useState(false);
+  const next = CLOSET[step];
+  const move = (taking: boolean) => {
+    const last = step + 1 >= CLOSET.length;
+    setStep(step + 1);
+    setTouring(taking && !last);
+    if (taking && last) setLeaving(true);
+  };
+  const ready = leaving && !working && !asks.length;
+  useEffect(() => { if (ready && gained.current && !error) router.push("/wardrobe/review"); }, [ready, error, router]);
   const iphone = useSyncExternalStore(never, onIphone, () => false);
   const notes = [
     repeats > 0 && `Skipped ${count(repeats, "repeat")}.`,
@@ -106,7 +121,7 @@ export function PhotoImport({ disabled, account }: { disabled: boolean; account:
         type="file" accept="image/*" multiple disabled={disabled} capture={camera ? "environment" : undefined}
         // Emptied before choosing, not after: a phone may drop the photos once the box is empty.
         onClick={(e) => { e.currentTarget.value = ""; setHanding(true); }}
-        onChange={(e) => { setHanding(false); if (camera && e.target.files?.length) setShots(shots + 1); void photoRun.start([...(e.target.files ?? [])], account); }}
+        onChange={(e) => { setHanding(false); if (e.target.files?.length) { setLeaving(false); if (camera && next) move(true); } void photoRun.start([...(e.target.files ?? [])], account); }}
       />
     </label>
   );
@@ -122,17 +137,31 @@ export function PhotoImport({ disabled, account }: { disabled: boolean; account:
         </p>
       )}
       {finds.length > 0 && <div className="finds">{finds.map((c, i) => <img key={i} src={c} alt="" />)}</div>}
+      {touring && (
+        <div className="stack">
+          <p>Closet photo {step + 1} of {CLOSET.length}. Skip any you don&apos;t need, or finish whenever you like.</p>
+          <div className="row">
+            {picker(`Next, your ${next}`, "touch", true)}
+            <button type="button" className="button quiet" onClick={() => move(true)}>Skip {next}</button>
+            <button type="button" className="link" onClick={() => { setTouring(false); setStep(CLOSET.length); setLeaving(true); }}>I&apos;m done</button>
+          </div>
+        </div>
+      )}
+      {leaving && !ready && <p>{asks.length ? "Last thing: point yourself out below, or skip it. Then your wardrobe opens." : "That's everything. Your wardrobe opens as soon as these are read."}</p>}
       {handing && !working && <p role="status">Waiting for your photos. After you tap Add, a phone can take a minute to hand over a lot of them, so keep this page open.</p>}
       {error && <p className="error" role="alert">{error}</p>}
       {empty && <p className="error" role="alert">There were no photos in that. DressUp reads JPEG, PNG, WebP and HEIC pictures.</p>}
       {asks[0] && <WhoIsYou key={asks[0].id} ask={asks[0]} left={asks.length} />}
       {working || total > 0 ? (
         <div className="row">
-          {shots > 0 && shots < CLOSET.length && picker(`Next, your ${CLOSET[shots]}`, "touch", true)}
-          {picker("Add more photos", "quiet")}
-          {(!shots || shots >= CLOSET.length) && picker("Take a photo", "quiet touch", true)}
-          {working && <button type="button" className="link" onClick={() => photoRun.stop()}>Stop</button>}
-          {!working && before > 0 && <button type="button" className="link" onClick={() => photoRun.repeat()}>Read them all again</button>}
+          {!touring && (
+            <>
+              {picker("Add more photos", "quiet")}
+              {picker("Take a photo", "quiet touch", true)}
+              {working && <button type="button" className="link" onClick={() => photoRun.stop()}>Stop reading</button>}
+            </>
+          )}
+          {!working && !touring && before > 0 && <button type="button" className="link" onClick={() => photoRun.repeat()}>Read them all again</button>}
         </div>
       ) : (
         <div className="ways">
@@ -144,8 +173,8 @@ export function PhotoImport({ disabled, account }: { disabled: boolean; account:
           </section>
           <section className="touch">
             <h3>Your closet, in five photos</h3>
-            <p>Shirts, sweaters, pants, coats, shoes. Spread the hangers or lay pieces on the bed, so that each one shows.</p>
-            <div className="row">{picker("Start with shirts", "quiet", true)}</div>
+            <p>Shirts, sweaters, pants, coats, shoes. Spread the hangers or lay pieces on the bed, so that each one shows. Skip any you like.</p>
+            <div className="row">{picker(next ? `Start with ${next}` : "Take a photo", "quiet", true)}{next && <button type="button" className="link" onClick={() => move(false)}>Skip {next}</button>}</div>
           </section>
           <section className="mouse">
             <h3>Photos on your phone</h3>

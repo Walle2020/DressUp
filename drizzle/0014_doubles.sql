@@ -1,0 +1,1 @@
+ALTER TABLE "garment" ADD COLUMN "apart" jsonb DEFAULT '[]'::jsonb NOT NULL;

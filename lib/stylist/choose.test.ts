@@ -19,7 +19,7 @@ import { likeness, rankOutfits, shortlistOutfits, suggest, TOO_ALIKE } from "./e
 import { isSportShoe } from "./sense";
 
 const g = (id: string, name: string, kind: Kind, color: Color = "navy", over: Partial<Garment> = {}): Garment => ({
-  id, userId: "ana", name, kind, color, brand: null, pattern: "plain", warmth: KINDS[kind].warmth, formality: KINDS[kind].formality,
+  id, userId: "ana", name, kind, color, brand: null, apart: [], pattern: "plain", warmth: KINDS[kind].warmth, formality: KINDS[kind].formality,
   waterproof: false, everyday: true, hex: null, accent: null, imageUrl: null, cutout: null, source: "gmail", status: "owned", purchasedOn: null, returnedOn: null,
   product: null, shade: null, orderNumber: null, seen: 0, createdAt: new Date(0), ...over,
 });

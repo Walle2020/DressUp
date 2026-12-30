@@ -11,6 +11,7 @@ import { isDay, isTimezone } from "@/lib/dates";
 import { BASICS } from "@/lib/basics";
 import { getDb, schema } from "@/lib/db";
 import type { Garment, Profile } from "@/lib/db/schema";
+import { doubles, swap } from "@/lib/doubles";
 import { canUseAi } from "@/lib/env";
 import { extractFromReceipt } from "@/lib/extract";
 import { saveImport } from "@/lib/importer";
@@ -186,6 +187,46 @@ export async function removeGarment(id: string) {
 }
 
 /** Settles the imports that were on screen: ticked ones are kept, the rest removed. */
+/** Two entries turned out to be one garment. The one that knows more stays and takes over what the other had. */
+export async function joinGarments(pieceId: string, keptId: string) {
+  const user = await requireUser();
+  const mine = (id: string) => and(eq(garment.id, id), eq(garment.userId, user.id));
+  if (pieceId === keptId) return;
+  await (await getDb()).transaction(async (tx) => {
+    const [piece] = await tx.select().from(garment).where(mine(String(pieceId)));
+    const [kept] = await tx.select().from(garment).where(mine(String(keptId)));
+    if (!piece || !kept) return;
+    await tx.update(garment).set({
+      seen: kept.seen + piece.seen,
+      status: [piece.status, kept.status].includes("owned") ? "owned" : kept.status,
+      brand: kept.brand ?? piece.brand,
+      apart: [...new Set([...kept.apart, ...piece.apart])],
+      ...(!kept.imageUrl && piece.imageUrl && { imageUrl: piece.imageUrl, cutout: piece.cutout }),
+    }).where(mine(kept.id));
+    // Days it was worn, and outfits turned down, now count for the one that stays.
+    for (const w of await tx.select().from(wear).where(eq(wear.userId, user.id))) {
+      if (w.garmentIds.includes(piece.id)) await tx.update(wear).set({ garmentIds: swap(w.garmentIds, piece.id, kept.id) }).where(and(eq(wear.userId, user.id), eq(wear.day, w.day)));
+    }
+    for (const v of await tx.select().from(verdict).where(eq(verdict.userId, user.id))) {
+      if (v.garmentIds.includes(piece.id)) await tx.update(verdict).set({ garmentIds: swap(v.garmentIds, piece.id, kept.id), garmentId: v.garmentId === piece.id ? kept.id : v.garmentId }).where(eq(verdict.id, v.id));
+    }
+    await tx.delete(garment).where(mine(piece.id));
+  });
+  refresh();
+}
+
+/** They look alike, and both are in the closet. */
+export async function keepBoth(pieceId: string) {
+  const user = await requireUser();
+  const all = await getGarments(user.id);
+  // Everything it could have been, including any that did not fit on the screen.
+  const doubt = doubles(all, all.length).find((d) => d.piece.id === pieceId);
+  if (!doubt) return;
+  await (await getDb()).update(garment).set({ apart: [...new Set([...doubt.piece.apart, ...doubt.candidates.map((c) => c.id)])] })
+    .where(and(eq(garment.id, doubt.piece.id), eq(garment.userId, user.id)));
+  refresh();
+}
+
 export async function finishReview(form: FormData) {
   const user = await requireUser();
   const shown = form.getAll("shown").map(String);

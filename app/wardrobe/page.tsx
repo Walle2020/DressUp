@@ -17,6 +17,7 @@ import { weatherFor } from "@/lib/stylist/weather";
 import { turnOf } from "@/lib/turn";
 import { canTryOn } from "@/lib/zones";
 import { bucketsOf, isView, VIEWS, type View } from "@/lib/buckets";
+import { doubles } from "@/lib/doubles";
 import { slotOf, type Slot } from "@/lib/wardrobe";
 
 /** What outfits are waiting for, most blocking first. */
@@ -41,6 +42,7 @@ export default async function Wardrobe({ searchParams }: { searchParams: Promise
   // The figure needs something to wear. Without that, or when asked, it is a list.
   const by = isView(query.by) ? query.by : wearable.length ? null : "type";
   const sections = by ? bucketsOf(owned, by) : [];
+  const twice = doubles(owned).length;
   const missing = owned.length > 0 ? thin(count) : null;
   const times = new Map<string, number>();
   for (const w of wears) for (const id of w.garmentIds) times.set(id, (times.get(id) ?? 0) + 1);
@@ -65,6 +67,7 @@ export default async function Wardrobe({ searchParams }: { searchParams: Promise
       </div>
 
       {waiting > 0 && <div className="banner"><p><strong>{waiting} {waiting === 1 ? "item is" : "items are"} waiting for you.</strong> Outfits use only what you confirm.</p><Link className="button" href="/wardrobe/review">Review</Link></div>}
+      {twice > 0 && !waiting && <div className="banner"><p>{twice === 1 ? "One piece" : `${twice} pieces`} may be in here twice, once from a receipt and once from a photo.</p><Link className="button quiet" href="/wardrobe/doubles">Take a look</Link></div>}
       {missing && <div className="banner"><p>{missing}</p><Link className="button quiet" href="/wardrobe/basics">Tick your basics</Link></div>}
 
       {!owned.length && !waiting && (

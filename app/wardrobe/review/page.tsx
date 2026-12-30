@@ -2,19 +2,23 @@ import { redirect } from "next/navigation";
 import { finishReview } from "../../actions";
 import { PickForm } from "@/components/client";
 import { Cutouts } from "@/components/cutouts";
+import { Double } from "@/components/double";
 import { GarmentArt } from "@/components/garment-art";
 import { requireUser } from "@/lib/auth";
 import { getGarments, uncut } from "@/lib/data";
 import { bucketsOf } from "@/lib/buckets";
 import { format } from "@/lib/dates";
+import { doubles } from "@/lib/doubles";
 import { Hue } from "@/components/hue";
 import { spoken } from "@/lib/stylist/remarks";
 import { COLORS } from "@/lib/wardrobe";
 
 export default async function Review() {
   const user = await requireUser();
-  const waiting = (await getGarments(user.id)).filter((g) => g.status === "review");
+  const all = await getGarments(user.id);
+  const waiting = all.filter((g) => g.status === "review");
   if (!waiting.length) redirect("/wardrobe");
+  const doubts = doubles(all).filter((d) => d.piece.status === "review" || d.candidates.some((c) => c.status === "review"));
   const back = waiting.filter((g) => g.returnedOn);
   const returns = back.length;
   const groups = [...(returns ? [{ key: "back", title: "Probably sent back", items: back }] : []), ...bucketsOf(waiting.filter((g) => !g.returnedOn), "type")];
@@ -37,6 +41,7 @@ export default async function Review() {
           { says: "Leave out what you never wear. I'll only suggest what stays.", sky: "warm" },
         ]} />
       </div>
+      {doubts[0] && <Double key={doubts[0].piece.id} {...doubts[0]} left={doubts.length} />}
       <PickForm action={finishReview} field="keep" kind="review">
         {groups.map(({ key, title, items }) => (
           <section key={key} className="section">
