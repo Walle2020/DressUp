@@ -10,7 +10,7 @@ export async function Products({ gap, profile, checker, limit, round }: { gap: {
   const products = await findProducts(gap, profile, { limit, round, ...(checker && { check: (found) => sensible(checker, gap.name, profile.shopFor, found) }) });
   if (!products?.length) {
     return (
-      <p>
+      <p className="none">
         {products ? "Nothing suitable right now. " : "Live products are not loading. "}
         Search {shopLinks(gap.name, profile.shopFor).map((s, i) => <span key={s.store}>{i > 0 && ", "}<a href={s.url} target="_blank" rel="noreferrer">{s.store}</a></span>)}
       </p>
