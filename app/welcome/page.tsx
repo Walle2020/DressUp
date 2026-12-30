@@ -4,6 +4,7 @@ import { GarmentArt } from "@/components/garment-art";
 import { Rail } from "@/components/rail";
 import { currentUser } from "@/lib/auth";
 import { composioConfigured } from "@/lib/composio";
+import { justLooking } from "@/lib/data";
 import { googleConfigured, missingSetup } from "@/lib/env";
 import { SAMPLE } from "@/lib/sample";
 
@@ -21,10 +22,11 @@ const DAYS = [
 
 export default async function Welcome() {
   const missing = missingSetup();
-  if (!missing.length && (await currentUser())) redirect("/");
+  const user = missing.length ? null : await currentUser();
+  if (user && !(await justLooking(user))) redirect("/today");
   const start = missing.length ? (
     <p>One step left to set up this site: in the Vercel project settings, add {missing.map((m, i) => <span key={m}>{i > 0 && " and "}<code>{m}</code></span>)}, then redeploy.</p>
-  ) : <SignIn google={googleConfigured} composio={composioConfigured()} />;
+  ) : <SignIn google={googleConfigured} composio={composioConfigured()} guest={Boolean(user)} />;
   return (
     <div className="landing">
       <section className="hero">

@@ -192,16 +192,19 @@ export async function finishReview(form: FormData) {
   });
   refresh();
   // The first time, go straight to what it was all for.
-  redirect(first && keep.length ? "/" : "/wardrobe");
+  redirect(first && keep.length ? "/today" : "/wardrobe");
 }
 
 export async function addBasics(form: FormData) {
   const user = await requireUser();
   const wanted = new Set(form.getAll("basic").map(String));
-  const owned = new Set((await getGarments(user.id)).map((g) => g.name));
+  const owned = new Set((await getGarments(user.id)).filter((g) => g.source !== "sample").map((g) => g.name));
   const rows = BASICS.flatMap(([, items]) => items).filter((b) => wanted.has(b.name) && !owned.has(b.name));
   if (rows.length) {
-    await (await getDb()).insert(garment).values(rows.map((b): NewGarment => ({
+    const db = await getDb();
+    // As with a review, someone's own clothes replace the example ones.
+    await db.delete(garment).where(and(eq(garment.userId, user.id), eq(garment.source, "sample")));
+    await db.insert(garment).values(rows.map((b): NewGarment => ({
       id: randomUUID(), userId: user.id, name: b.name, kind: b.kind, color: b.color,
       warmth: b.warmth ?? KINDS[b.kind].warmth, formality: b.formality ?? KINDS[b.kind].formality, waterproof: b.waterproof ?? false,
       source: "manual", status: "owned",

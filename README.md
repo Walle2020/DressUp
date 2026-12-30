@@ -70,7 +70,7 @@ Commission never affects which pieces are suggested. Shop links must be used exa
 
 ## How it works
 
-A new person goes through four steps, in order: the landing page (`app/welcome`), building the wardrobe from Gmail and photos (`app/wardrobe/add`), looking over what was found (`app/wardrobe/review`), then two outfits for today (`app/page.tsx`). Shop suggests what to add. There is no questionnaire: Today asks for a city, Shop asks whose clothes to show, and the rest is optional under You.
+A new person goes through four steps, in order: the landing page (`app/welcome`), building the wardrobe from Gmail and photos (`app/wardrobe/add`), looking over what was found (`app/wardrobe/review`), then two outfits for today (`app/today`). Shop suggests what to add. There is no questionnaire: Today asks for a city, Shop asks whose clothes to show, and the rest is optional under You.
 
 The garment drawings are flat outlines with folds and weave laid over them. After changing an outline in `components/garment-art.tsx`, run `python3 scripts/cloth.py`.
 

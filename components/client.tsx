@@ -53,17 +53,18 @@ export function ShopLink({ href, kind, shop, promoted, children }: { href: strin
   return <a className="tile product" href={href} target="_blank" rel="sponsored noopener" onClick={count} onAuxClick={count}>{children}</a>;
 }
 
-export function SignIn({ google, composio }: { google: boolean; composio: boolean }) {
+export function SignIn({ google, composio, guest }: { google: boolean; composio: boolean; guest: boolean }) {
   const router = useRouter();
   const [error, setError] = useState<string>();
   const [pending, start] = useTransition();
   const trySample = () => start(async () => {
-    const { error } = await authClient.signIn.anonymous();
+    // Someone who has seen the example already has a guest account.
+    const { error } = guest ? { error: null } : await authClient.signIn.anonymous();
     if (error) {
       return setError(error.status === 429 ? "Too many tries at once. Wait ten seconds, then try again." : "The example could not start. Reload the page and try again.");
     }
     await loadSample();
-    router.replace("/");
+    router.push("/today");
   });
   return (
     <div>
@@ -103,7 +104,7 @@ export function GoogleButton({ mode, composio, app = "gmail", children }: {
       return;
     }
     const options = { provider: "google" as const, ...(!composio && { scopes: GOOGLE_SCOPES }), // Today sends anyone without clothes to build their wardrobe first.
-      callbackURL: window.location.pathname === "/welcome" ? "/" : "/wardrobe/add" };
+      callbackURL: window.location.pathname === "/welcome" ? "/today" : "/wardrobe/add" };
     const { error } = mode === "sign-in" ? await authClient.signIn.social(options) : await authClient.linkSocial(options);
     if (error) setError("Google did not open. Try again.");
   });

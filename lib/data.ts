@@ -29,6 +29,13 @@ export async function hasClothes(userId: string) {
   return (await db.select({ id: garment.id }).from(garment).where(and(eq(garment.userId, userId), eq(garment.status, "owned"))).limit(1)).length > 0;
 }
 
+/** A guest with nothing of their own: at most they have tried the example, so they still see the landing page. */
+export async function justLooking(user: { id: string; isAnonymous?: boolean | null }) {
+  if (!user.isAnonymous) return false;
+  const db = await getDb();
+  return !(await db.select({ id: garment.id }).from(garment).where(and(eq(garment.userId, user.id), ne(garment.source, "sample"))).limit(1)).length;
+}
+
 /** Includes returns still waiting for their purchase, which only the importer needs. */
 export async function getImportHistory(userId: string) {
   const db = await getDb();

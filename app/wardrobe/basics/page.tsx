@@ -8,7 +8,7 @@ import { getGarments, getProfile } from "@/lib/data";
 export default async function Basics() {
   const user = await requireUser();
   const [profile, garments] = await Promise.all([getProfile(user.id), getGarments(user.id)]);
-  const owned = new Set(garments.map((g) => g.name));
+  const owned = new Set(garments.filter((g) => g.source !== "sample").map((g) => g.name));
   return (
     <div className="wide page">
       <h1>Tick what you own</h1>
