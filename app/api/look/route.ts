@@ -2,7 +2,7 @@ import { and, eq } from "drizzle-orm";
 import { currentUser } from "@/lib/auth";
 import { getProfile } from "@/lib/data";
 import { getDb, schema } from "@/lib/db";
-import { canUseAi } from "@/lib/env";
+import { canUseAi, picturesOn } from "@/lib/env";
 import { pictureOutfit, type LookResult } from "@/lib/look";
 
 const { look } = schema;
@@ -11,6 +11,7 @@ const reply = (body: LookResult, status = 200) => Response.json(body, { status }
 
 /** Makes a picture of an outfit, or returns the one already made. */
 export async function POST(request: Request) {
+  if (!picturesOn()) return reply({ error: "Realistic pictures are switched off." }, 404);
   const user = await currentUser();
   if (!user || !canUseAi(user)) return reply({ error: "Sign in with Google to see realistic pictures." }, 403);
   const ids: unknown = await request.json().catch(() => null);

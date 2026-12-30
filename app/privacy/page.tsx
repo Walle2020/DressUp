@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { composioConfigured } from "@/lib/composio";
+import { picturesOn } from "@/lib/env";
 
 export const metadata: Metadata = { title: "Privacy at DressUp" };
 
@@ -20,14 +21,14 @@ export default function Privacy() {
       </section>
       <section className="section">
         <h2>What it keeps</h2>
-        <p>Your account details, {!composio && "your permission to read Gmail and Calendar in encrypted form, "}the answers you give under You, your clothes with small pictures of them, the pictures made of your outfits, the outfits you choose or turn down, and which kinds of shop links you open. It also keeps a list of email reference numbers, so the same email is not read twice, and the network address and browser type of each sign-in, for security.</p>
+        <p>Your account details, {!composio && "your permission to read Gmail and Calendar in encrypted form, "}the answers you give under You, your clothes with small pictures of them, {picturesOn() && "the pictures made of your outfits, "}the outfits you choose or turn down, and which kinds of shop links you open. It also keeps a list of email reference numbers, so the same email is not read twice, and the network address and browser type of each sign-in, for security.</p>
         <p>The emails and the full photos are not kept.</p>
       </section>
       <section className="section">
         <h2>Who else is involved</h2>
         {composio && <p><strong>Composio</strong> holds your permission for Gmail and Calendar, and passes on what DressUp asks Google for.</p>}
         <p><strong>Anthropic</strong> provides the AI that reads the matching emails and the photos you choose. It also checks that each day's outfits make sense, from the names of your clothes, the weather and whether it is a workday. It does not see your calendar.</p>
-        <p><strong>Google's image AI</strong>, reached through Vercel, makes the realistic pictures of your outfits. It gets the names and colors of the clothes, shops' own product pictures of them, and whether you wear men's or women's clothes. It does not get your name or any photo of yours, and the person shown is made up.</p>
+        {picturesOn() && <p><strong>Google's image AI</strong>, reached through Vercel, makes the realistic pictures of your outfits. It gets the names and colors of the clothes, shops' own product pictures of them, and whether you wear men's or women's clothes. It does not get your name or any photo of yours, and the person shown is made up.</p>}
         <p><strong>Vercel and Neon</strong> run the site and its database.</p>
         <p><strong>Open-Meteo</strong> gets the location of your city, for the forecast.</p>
         <p><strong>Shopify</strong> gets the kind of garment, department, country and price range being searched for, but not who is asking. Shops see your visit when you open a link, and DressUp may earn a commission if you buy.</p>

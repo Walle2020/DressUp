@@ -8,7 +8,7 @@ import { requireUser } from "@/lib/auth";
 import type { Garment } from "@/lib/db/schema";
 import { getGarments, getProfile, getVerdicts, getWears } from "@/lib/data";
 import { addDays, daysBetween, format, today } from "@/lib/dates";
-import { canUseAi, googleConfigured } from "@/lib/env";
+import { canUseAi, googleConfigured, picturesOn } from "@/lib/env";
 import { lookKey, lookUrl, readyLooks } from "@/lib/look";
 import { eventsOn, googleConnected, GoogleAccessError } from "@/lib/google";
 import { explain, GOOD_ENOUGH, suggest, type DayContext } from "@/lib/stylist/engine";
@@ -79,7 +79,7 @@ export default async function Today() {
   const ai = canUseAi(user) && !example;
   /** The realistic picture of each outfit, if it has been made before. */
   const pictures = async (outfits: Garment[][]) => {
-    if (!ai) return outfits.map(() => undefined);
+    if (!ai || !picturesOn()) return outfits.map(() => undefined);
     const keys = outfits.map((o) => lookKey(o, profile.shopFor));
     const ready = await readyLooks(user.id, keys);
     return keys.map((key) => ({ ready: ready.has(key) ? lookUrl(key) : undefined }));

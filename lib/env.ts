@@ -23,3 +23,6 @@ export function canUseAi(user: { emailVerified: boolean; isAnonymous?: boolean |
   if (!process.env.VERCEL) return true;
   return !user.isAnonymous && user.emailVerified;
 }
+
+/** Realistic pictures of outfits are paid for one by one, so they stay off unless asked for. The drawings are free. */
+export const picturesOn = () => process.env.REALISTIC_PICTURES === "true";
