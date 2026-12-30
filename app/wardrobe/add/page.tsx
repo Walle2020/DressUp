@@ -6,6 +6,7 @@ import { GarmentFields } from "@/components/garment-fields";
 import { AfterMail, MailStep } from "@/components/mail";
 import { PhotoImport } from "@/components/photos";
 import { requireUser } from "@/lib/auth";
+import { basicsFor } from "@/lib/basics";
 import { composioConfigured } from "@/lib/composio";
 import { getGarments, getProfile } from "@/lib/data";
 import { canUseAi, googleConfigured, missingGoogle } from "@/lib/env";
@@ -20,7 +21,7 @@ export default async function Add({ searchParams }: { searchParams: Promise<{ go
   const composio = composioConfigured();
   const ai = canUseAi(user);
   const guest = Boolean(user.isAnonymous);
-  const [connected, garments, { mailAuto, mailCheckedAt, timezone }] = await Promise.all([
+  const [connected, garments, { mailAuto, mailCheckedAt, timezone, shopFor }] = await Promise.all([
     googleConfigured && !guest && googleConnected("gmail"), getGarments(user.id), getProfile(user.id),
   ]);
   const found = garments.filter((g) => g.status === "review");
@@ -29,15 +30,19 @@ export default async function Add({ searchParams }: { searchParams: Promise<{ go
   const checked = mailCheckedAt && new Intl.DateTimeFormat("en", { timeZone: timezone, dateStyle: "medium", timeStyle: "short" }).format(mailCheckedAt);
   // The layout starts the first check by itself.
   const starting = connected && ai && mailAuto && !mailCheckedAt;
+  // Read, and empty: many people order with another address, or buy in shops.
+  const nothing = Boolean(connected && mailCheckedAt) && !garments.some((g) => g.source === "gmail");
+  const basics = basicsFor(shopFor).map(([, items]) => items);
+  const peek = [basics[0][0], basics[1][0], basics[2][0], basics[0][5]].filter((b) => b);
   return (
     <div className="wide page">
       <div className="meet">
         <h1>{first ? "Let's build your wardrobe" : "Add clothes"}</h1>
         <Hue lines={[
           newest ? { says: `I've found ${found.length} ${found.length === 1 ? "piece" : "pieces"} so far. I like your ${spoken(newest)}.`, tint: newest.hex ?? COLORS[newest.color].hex }
-            : { says: first ? "Show me what you own and I'll do the sorting." : "Something new? Show me.", sky: "mild" },
-          { says: "One garment laid flat gives me the cleanest picture.", sky: "warm" },
-          { says: "Shoes are the easiest thing to miss. You can tick yours at the bottom of this page.", sky: "cold" },
+            : { says: nothing ? "No clothes in your inbox? No problem. Show me instead." : first ? "Show me what you own and I'll do the sorting." : "Something new? Show me.", sky: "mild" },
+          { says: "If a sleeve is all I can see, I leave it out. Spread the hangers for me.", sky: "warm" },
+          { says: "Shoes are the easiest thing to miss. Tick yours in the last step.", sky: "cold" },
         ]} />
       </div>
       <ConnectionResult outcome={google} />
@@ -46,7 +51,7 @@ export default async function Add({ searchParams }: { searchParams: Promise<{ go
         <li>
           <h2>Your order emails</h2>
           {!googleConfigured ? <p className="error">Google sign-in is not set up on this site. Its owner needs to add {missingGoogle.map((m, i) => <span key={m}>{i > 0 && " and "}<code>{m}</code></span>)} in the Vercel project settings, then redeploy.</p>
-            : connected ? <MailStep checked={checked} starting={starting} composio={composio} seed={Math.random()} />
+            : connected ? <MailStep checked={checked} starting={starting} composio={composio} nothing={nothing} seed={Math.random()} />
             : (
               <>
                 <p>DressUp reads three years of orders and returns, and keeps the clothes, not the emails.{!guest && !composio && " If Google shows a box beside Gmail, tick it."}</p>
@@ -55,12 +60,10 @@ export default async function Add({ searchParams }: { searchParams: Promise<{ go
               </>
             )}
         </li>
-        <li>
-          <h2>Photos of you</h2>
+        <li id="photos">
+          <h2>Your photos</h2>
           {!ai ? <p className="soft">{guest ? "Next, once you have signed in." : "Reading photos is not available for this account."}</p> : (
             <AfterMail waiting={starting}>
-              <p>These catch what your emails miss, such as anything bought in a shop. DressUp reads the newest 100 you choose.</p>
-              <p><strong>No need to pick them one by one.</strong> On an iPhone, search your photos for your own name, then touch one picture and slide your finger across the rest.</p>
               <PhotoImport disabled={false} account={user.id} />
               <details>
                 <summary>What happens to your photos</summary>
@@ -69,6 +72,14 @@ export default async function Add({ searchParams }: { searchParams: Promise<{ go
               </details>
             </AfterMail>
           )}
+        </li>
+        <li>
+          <h2>Tick what you own</h2>
+          <p>No photos needed. Tap the basics you have, shoes above all, and get your first outfits in a minute.</p>
+          <Link className="ticks" href="/wardrobe/basics" aria-label="Tick what you own">
+            {peek.map((b) => <span key={b.name} className="art"><GarmentArt name={b.name} kind={b.kind} color={b.color} decorative /></span>)}
+          </Link>
+          <Link className="button quiet" href="/wardrobe/basics">Tick what I own</Link>
         </li>
       </ol>
 
@@ -84,7 +95,6 @@ export default async function Add({ searchParams }: { searchParams: Promise<{ go
 
       <details className="others section">
         <summary>Other ways to add clothes</summary>
-        <p><Link href="/wardrobe/basics">Tick your basics</Link> from a page of pictures. It takes a minute, and is the quickest way to add shoes.</p>
         <section className="section"><h2>Paste a receipt</h2><ReceiptImport disabled={!ai} /></section>
         <section className="section"><h2>Add one item by hand</h2><GarmentFields /></section>
       </details>

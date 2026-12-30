@@ -3,11 +3,18 @@
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { PhoneLink } from "@/components/phone-link";
 import { HueAtWork, Working } from "@/components/working";
 import { photoRun, type Ask } from "@/lib/photo-run";
 
 const useRun = () => useSyncExternalStore(photoRun.subscribe, photoRun.snapshot, photoRun.blank);
 const count = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
+
+/** Five pictures cover most closets. */
+const CLOSET = ["shirts", "sweaters", "pants", "coats", "shoes"];
+
+const never = () => () => {};
+const onIphone = () => /iPhone|iPad/.test(navigator.userAgent);
 
 const PHOTO = /\.(jpe?g|png|webp|hei[cf])$/i;
 
@@ -77,15 +84,34 @@ export function PhotoImport({ disabled, account }: { disabled: boolean; account:
   useEffect(() => { if (run.found) router.refresh(); }, [run.found, router]);
   const { working, total, done, found, again, repeats, before, unread, older, asks, finds, error } = run;
   const [handing, setHanding] = useState(false);
+  const [shots, setShots] = useState(0);
+  const iphone = useSyncExternalStore(never, onIphone, () => false);
   const notes = [
     repeats > 0 && `Skipped ${count(repeats, "repeat")}.`,
     before > 0 && `${before === total ? "All of them were" : `${before} ${before === 1 ? "was" : "were"}`} already read on an earlier visit.`,
     unread > 0 && `${unread} could not be opened or read.`,
     older > 0 && `Read the newest ${total} and left out ${older} older ${older === 1 ? "one" : "ones"}.`,
   ].filter(Boolean).join(" ");
-  const { over, empty } = useDrop(!disabled && !working, (files) => photoRun.start(files, account));
+  const { over, empty } = useDrop(!disabled, (files) => photoRun.start(files, account));
+  const picker = (label: string, className: string, camera = false) => (
+    <label className={`button file ${className}`}>
+      {label}
+      <input
+        ref={(el) => {
+          if (!el) return;
+          const closed = () => setHanding(false);
+          el.addEventListener("cancel", closed);
+          return () => el.removeEventListener("cancel", closed);
+        }}
+        type="file" accept="image/*" multiple disabled={disabled} capture={camera ? "environment" : undefined}
+        // Emptied before choosing, not after: a phone may drop the photos once the box is empty.
+        onClick={(e) => { e.currentTarget.value = ""; setHanding(true); }}
+        onChange={(e) => { setHanding(false); if (camera && e.target.files?.length) setShots(shots + 1); void photoRun.start([...(e.target.files ?? [])], account); }}
+      />
+    </label>
+  );
   return (
-    <div className={working ? "stack" : "stack dropzone"} data-over={over ? "" : undefined}>
+    <div className="stack dropzone" data-over={over ? "" : undefined}>
       {working && !asks[0] && <Working job="photos" />}
       {working && <progress max={total} value={done} aria-label="Photos read" />}
       {(working || total > 0) && (
@@ -98,31 +124,36 @@ export function PhotoImport({ disabled, account }: { disabled: boolean; account:
       {finds.length > 0 && <div className="finds">{finds.map((c, i) => <img key={i} src={c} alt="" />)}</div>}
       {handing && !working && <p role="status">Waiting for your photos. After you tap Add, a phone can take a minute to hand over a lot of them, so keep this page open.</p>}
       {error && <p className="error" role="alert">{error}</p>}
-      {empty && !working && <p className="error" role="alert">There were no photos in that. DressUp reads JPEG, PNG, WebP and HEIC pictures.</p>}
+      {empty && <p className="error" role="alert">There were no photos in that. DressUp reads JPEG, PNG, WebP and HEIC pictures.</p>}
       {asks[0] && <WhoIsYou key={asks[0].id} ask={asks[0]} left={asks.length} />}
-      <div className="row">
-        {working ? <button type="button" className="button quiet" onClick={() => photoRun.stop()}>Stop</button> : (
-          <>
-            <label className={`button file ${total ? "quiet" : ""}`}>
-              {total ? "Choose more photos" : "Choose photos"}
-              <input
-                ref={(el) => {
-                  if (!el) return;
-                  const closed = () => setHanding(false);
-                  el.addEventListener("cancel", closed);
-                  return () => el.removeEventListener("cancel", closed);
-                }}
-                type="file" accept="image/*" multiple disabled={disabled}
-                // Emptied before choosing, not after: a phone may drop the photos once the box is empty.
-                onClick={(e) => { e.currentTarget.value = ""; setHanding(true); }}
-                onChange={(e) => { setHanding(false); void photoRun.start([...(e.target.files ?? [])], account); }}
-              />
-            </label>
-            <span className="droptext">{over ? "Let go to add them" : "or drop photos or a folder here"}</span>
-            {before > 0 && <button type="button" className="link" onClick={() => photoRun.repeat()}>Read them all again</button>}
-          </>
-        )}
-      </div>
+      {working || total > 0 ? (
+        <div className="row">
+          {shots > 0 && shots < CLOSET.length && picker(`Next, your ${CLOSET[shots]}`, "touch", true)}
+          {picker("Add more photos", "quiet")}
+          {(!shots || shots >= CLOSET.length) && picker("Take a photo", "quiet touch", true)}
+          {working && <button type="button" className="link" onClick={() => photoRun.stop()}>Stop</button>}
+          {!working && before > 0 && <button type="button" className="link" onClick={() => photoRun.repeat()}>Read them all again</button>}
+        </div>
+      ) : (
+        <div className="ways">
+          <section>
+            <h3>Photos you already have</h3>
+            <p>Pictures of you, head to toe if you can. Twenty is a good start, and DressUp reads up to 100 at a time.</p>
+            {iphone && <p>To pick them all at once, search for your name, touch one picture, then slide across the rest.</p>}
+            <div className="row">{picker("Choose photos", "")}<span className="droptext">{over ? "Let go to add them" : "or drop them here"}</span></div>
+          </section>
+          <section className="touch">
+            <h3>Your closet, in five photos</h3>
+            <p>Shirts, sweaters, pants, coats, shoes. Spread the hangers or lay pieces on the bed, so that each one shows.</p>
+            <div className="row">{picker("Start with shirts", "quiet", true)}</div>
+          </section>
+          <section className="mouse">
+            <h3>Photos on your phone</h3>
+            <p>Add them from there, or take five of your closet: shirts, sweaters, pants, coats, shoes.</p>
+            <PhoneLink />
+          </section>
+        </div>
+      )}
     </div>
   );
 }

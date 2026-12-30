@@ -25,7 +25,7 @@ import { isFelt, isReason } from "@/lib/stylist/learn";
 import { isOccasion } from "@/lib/stylist/occasion";
 import { findPlace } from "@/lib/stylist/weather";
 import { isSportShoe } from "@/lib/stylist/sense";
-import { COLORS, isColor, isKind, isPattern, KINDS } from "@/lib/wardrobe";
+import { COLORS, isColor, isKind, isPattern, KINDS, slotOf, type Slot } from "@/lib/wardrobe";
 
 const { garment, profile, verdict, wear } = schema;
 type NewGarment = typeof garment.$inferInsert;
@@ -208,7 +208,9 @@ export async function finishReview(form: FormData) {
 export async function addBasics(form: FormData) {
   const user = await requireUser();
   const wanted = new Set(form.getAll("basic").map(String));
-  const owned = new Set((await getGarments(user.id)).filter((g) => g.source !== "sample").map((g) => g.name));
+  const own = (await getGarments(user.id)).filter((g) => g.source !== "sample");
+  const owned = new Set(own.map((g) => g.name));
+  const before = own.some((g) => g.status === "owned");
   const rows = BASICS.flatMap(([, items]) => items).filter((b) => wanted.has(b.name) && !owned.has(b.name));
   if (rows.length) {
     const db = await getDb();
@@ -221,7 +223,10 @@ export async function addBasics(form: FormData) {
     })));
   }
   refresh();
-  redirect("/wardrobe");
+  // Enough to wear for the first time? Then straight to what it was all for.
+  const all = await getGarments(user.id);
+  const has = (...slots: Slot[]) => slots.every((slot) => all.some((g) => g.status === "owned" && slotOf(g) === slot));
+  redirect(rows.length && !before && has("shoes") && (has("dress") || has("top", "bottom")) ? "/today" : "/wardrobe");
 }
 
 /** For a suggestion that turns out to be in the wardrobe already, just not catalogued. */

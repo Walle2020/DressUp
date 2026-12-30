@@ -26,8 +26,8 @@ export interface RunState {
 }
 
 const EMPTY: RunState = { working: false, total: 0, done: 0, found: 0, again: 0, repeats: 0, before: 0, unread: 0, older: 0, asks: [], finds: [] };
-/** Reading four photos takes seconds. A request silent for this long is not coming back. */
-const GIVE_UP_MS = 60_000;
+/** Most photos take seconds. A full closet is a long list, so it may take much longer, but not this long. */
+const GIVE_UP_MS = 120_000;
 const wait = (ms: number) => new Promise((done) => setTimeout(done, ms));
 
 function draw(image: ImageBitmap, area: Size & { x: number; y: number }, width: number, height: number) {
@@ -93,8 +93,9 @@ class PhotoRun {
     if (n) this.set({ [key]: this.state[key] + n });
   }
 
-  async start(files: File[], account: string) {
-    if (!files.length || this.state.working) return;
+  async start(files: File[], account: string): Promise<void> {
+    if (!files.length || this.sorting) return;
+    if (this.state.working) return this.more(files, account);
     this.store = `dressup-photos-${account}`;
     try { this.read = new Set(JSON.parse(localStorage.getItem(this.store) ?? "[]")); } catch { this.read = new Set(); }
     // Shown at once: finding the newest of several hundred takes a moment.
@@ -105,6 +106,18 @@ class PhotoRun {
     if (!this.sorting) return this.set({ working: false, total: 0 });
     this.sorting = false;
     this.begin(files.length - this.chosen.length);
+  }
+
+  /** Photos chosen while others are being read join the queue. */
+  private async more(files: File[], account: string): Promise<void> {
+    const chosen = await newest(files);
+    // The last batch may have finished in the meantime.
+    if (!this.state.working) return this.start(files, account);
+    this.chosen.push(...chosen);
+    this.files.push(...chosen);
+    this.failures = 0;
+    this.set({ total: this.state.total + chosen.length, older: this.state.older + files.length - chosen.length, error: undefined });
+    this.pump();
   }
 
   /** Reads photos that were skipped as already read, for someone who removed clothes and wants them back. */

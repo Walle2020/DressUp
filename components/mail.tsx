@@ -131,7 +131,7 @@ export function MailCheck({ due, composio }: { due: boolean; composio: boolean }
 const checkNow = () => window.dispatchEvent(new Event(CHECK_NOW));
 
 /** The first step of building a wardrobe. It starts by itself as soon as someone has signed in. */
-export function MailStep({ checked, starting, composio, seed }: { checked: string | null; starting: boolean; composio: boolean; seed: number }) {
+export function MailStep({ checked, starting, composio, nothing, seed }: { checked: string | null; starting: boolean; composio: boolean; nothing: boolean; seed: number }) {
   const { progress, result } = useMail();
   if (progress || (starting && !result)) {
     return (
@@ -156,7 +156,8 @@ export function MailStep({ checked, starting, composio, seed }: { checked: strin
   return (
     <>
       <p role="status">
-        {result?.checked ? `${result.checked} emails read, ${items(result.found)} found.` : result ? "No new order emails about clothes." : checked ? `Last checked ${checked}.` : "Your emails have not been read yet."}
+        {nothing && !result?.found && !result?.failed ? "No clothes in this inbox. That is common if you buy in shops or order with another address."
+          : result?.checked ? `${result.checked} emails read, ${items(result.found)} found.` : result ? "No new order emails about clothes." : checked ? `Last checked ${checked}.` : "Your emails have not been read yet."}
         {result && result.failed > 0 && ` ${result.failed} could not be read and will be tried again.`}
       </p>
       <button type="button" className="link" onClick={checkNow}>Check again</button>

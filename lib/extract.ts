@@ -113,6 +113,7 @@ ${cutOut ? `- Each photo is cut out of a group photo around the wardrobe owner, 
 - When several adults share the focus, you cannot know which is the owner. List nothing from that photo. Add it to groupPhotos with a box round each of them, ten at most. Do not guess who the owner is.
 - The owner is an adult. When one adult is pictured with children, the adult is the subject.
 `}- Describe only clothes, never a person. Skip clothes that are mostly hidden, blurred or cut off.
+- For a photo of a closet, a rail or clothes laid out, list every garment you can see enough of to tell its type and colour, however many there are. Leave out those seen only edge on.
 - The same garment in several photos is one item. Two garments are the same only if colour, pattern, cut and details all agree.
 - If an item is clearly an entry in the wardrobe list, put its code in alreadyListed. A matching type and colour is enough only when nothing visible contradicts it and no other entry fits as well.
 - For a screenshot of an order, list what was bought, not recommendations.
