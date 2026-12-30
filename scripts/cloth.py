@@ -1,9 +1,9 @@
 """Draws the folds, seams and weave that lie over each garment's flat colour.
 
 Reads the outlines in components/garment-art.tsx and writes one transparent image per kind to public/cloth.
-Run it after changing an outline: python3 scripts/cloth.py (needs numpy, scipy, pillow and playwright's Chromium).
+Run it after changing an outline: python3 scripts/cloth.py, with names after it to draw only those (needs numpy, scipy, pillow and playwright's Chromium).
 """
-import json, pathlib, re, subprocess, tempfile
+import json, pathlib, re, subprocess, sys, tempfile
 from concurrent.futures import ProcessPoolExecutor
 import numpy as np
 from PIL import Image
@@ -20,8 +20,8 @@ for kind, block in re.findall(r"^  (\w+): \{\n(.*?)^  \},", source, re.S | re.M)
         parts["side"] = paths[ref[1]]
     kinds[kind] = parts
 
-KNIT, DENIM, PADDED = {"sweater", "cardigan"}, {"jeans"}, {"snow"}
-LEATHER = {"shoes", "boots", "sandals", "accessory", "sneakers", "slippers"}
+KNIT, DENIM, PADDED = {"sweater", "cardigan", "beanie", "scarf"}, {"jeans"}, {"snow"}
+LEATHER = {"shoes", "boots", "sandals", "accessory", "sneakers", "slippers", "cap", "hat", "gloves", "belt", "necktie", "bowtie", "wallet", "backpack", "tote", "tag"}
 SOFT = {"tshirt", "polo", "hoodie", "blouse", "dress", "skirt"}
 
 
@@ -124,4 +124,5 @@ if __name__ == "__main__":
         tmp = pathlib.Path(t)
         rasterise(tmp)
         with ProcessPoolExecutor() as pool:
-            list(pool.map(shade, kinds, [tmp] * len(kinds)))
+            wanted = sys.argv[1:] or list(kinds)
+            list(pool.map(shade, wanted, [tmp] * len(wanted)))

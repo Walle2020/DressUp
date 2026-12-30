@@ -1,3 +1,4 @@
+import { formOf, type AccessoryForm } from "@/lib/accessories";
 import { isHighNeck } from "@/lib/stylist/sense";
 import { COLORS, KINDS, type Color, type Kind, type Pattern } from "@/lib/wardrobe";
 import { Photo } from "./photo";
@@ -131,6 +132,61 @@ const DRAWINGS: Record<Kind, Drawing> = {
   },
 };
 
+// What an accessory looks like depends on what it is. Its name decides, in lib/accessories.ts. The handbag is `accessory` above.
+const ACCESSORIES = {
+  beanie: {
+    body: "M19 76 C16 44 29 21 50 21 C71 21 84 44 81 76 Z M13.500 74 C13.500 70 16 67.500 20 67.500 L80 67.500 C84 67.500 86.500 70 86.500 74 L86.500 90 C86.500 94 84 96 80 96 L20 96 C16 96 13.500 94 13.500 90 Z",
+    line: "M14 68 L86 68 M23 69 L23 95 M32 69 L32 95 M41 69 L41 95 M50 69 L50 95 M59 69 L59 95 M68 69 L68 95 M77 69 L77 95 M50 22 C40 34 36 50 35 67 M50 22 C60 34 64 50 65 67",
+  },
+  cap: {
+    body: "M25 72 C25 76 28 78 34 78 L86 75.500 C90 75 92 73 92 69 C92 43 79 26 58 26 C37 26 22 43 25 72 Z M28 65 C15 67 3 75 3 83.500 C3 88 8 89.500 14 87.500 C30 82 48 80 67 80.500 C71 80.500 72 77 69 74.500 C57 66 41 63 28 65 Z",
+    line: "M58 26 C49 38 46 52 46 65 M58 26 C70 36 77 52 77 75 M28 65 C41 63 57 66 69 74.500 M12 79 C27 72 46 71 60 75 M8 83 C25 75.500 46 74.500 63 78 M54 26 L62 26",
+  },
+  hat: {
+    body: "M28 68 C27 44 33 30 43 30 C47 30 49 33.500 53 33 C57 32.500 58 30 62 31 C70 33 73 48 72 68 Z M4 71 C16 62 84 62 96 71 C93 84 70 89 50 89 C30 89 7 84 4 71 Z",
+    line: "M28 66 C40 73 60 73 72 66 M28 57 C40 64 60 64 72 57 M53 33 C52 40 51 46 48 50",
+  },
+  scarf: {
+    body: "M20 31 C20 13 80 13 80 31 C80 46 64 54 50 54 C36 54 20 46 20 31 Z M34 29 C38 36 62 36 66 29 C62 22 38 22 34 29 Z M41 47 L55 50 L48 110 L28 107 Z M50 48 L63 45 L76 102 L57 106 Z",
+    line: "M41 50 C47 54 58 54 63 48 M29.500 100 L49 103 M56.500 99 L74.500 95 M34 104 L33 108 M39 105 L38 109 M44 105.500 L43.500 109.500 M62 101 L62.500 105 M67 100 L68 104 M71.500 99 L72.500 103",
+    inside: "M34 29 C38 22 62 22 66 29 C62 36 38 36 34 29 Z",
+  },
+  gloves: {
+    side: "M14 106 L13 72 C10 63 8 52 7.500 43 C7.500 38 13.500 37.500 14.200 42.500 L17 57 L16 31 C16 26 22.500 26 22.900 31 L24.300 55 L25.300 27 C25.500 22 32 22 32 27 L31.700 56 L34 34 C34.500 29 40.500 29.500 40.200 34.500 L38.600 62 C40.500 58 42.500 55.500 44.500 54.500 C48 53 49.500 56 47.800 59.500 C44 67 40.500 75 38 81 L38.500 106 C38.500 109.500 14 109.500 14 106 Z",
+    body: "M50 0 Z",
+    line: "M50 0 Z",
+  },
+  belt: {
+    body: "M8 54 C8 67 92 67 92 54 L92 71 C92 84 8 84 8 71 Z",
+    line: "M8.500 57.500 C8.500 70 91.500 70 91.500 57.500 M8.500 68 C8.500 80.500 91.500 80.500 91.500 68",
+    inside: "M8 54 C8 42 92 42 92 54 C92 67 8 67 8 54 Z",
+  },
+  necktie: {
+    body: "M41 9 L59 9 L56 23 L44 23 Z M44.500 23 L55.500 23 L64 93 L50 111 L36 93 Z",
+    line: "M44 23 L56 23 M41 9 L50 14 L59 9 M50 26 L51 40",
+  },
+  bowtie: {
+    body: "M44 55 L44 67 L20 80 C16 82 13 80 13 75 L13 47 C13 42 16 40 20 42 Z M56 55 L80 42 C84 40 87 42 87 47 L87 75 C87 80 84 82 80 80 L56 67 Z M44 52 L56 52 C58 52 59 53 59 55 L59 67 C59 69 58 70 56 70 L44 70 C42 70 41 69 41 67 L41 55 C41 53 42 52 44 52 Z",
+    line: "M41 55 L28 52 M41 67 L28 70 M59 55 L72 52 M59 67 L72 70 M41 53 L41 69 M59 53 L59 69",
+  },
+  wallet: {
+    body: "M17 38 L83 38 C86 38 88 40 88 43 L88 87 C88 90 86 92 83 92 L17 92 C14 92 12 90 12 87 L12 43 C12 40 14 38 17 38 Z",
+    line: "M15 41 L85 41 L85 89 L15 89 Z M12 58 L58 58 C62 58 62 72 58 72 L12 72",
+  },
+  backpack: {
+    body: "M23 42 C23 23 35 16 50 16 C65 16 77 23 77 42 L81 100 C81 106 78 109 72 109 L28 109 C22 109 19 106 19 100 Z",
+    line: "M28 72 L72 72 L74 101 L26 101 Z M24 44 C36 54 64 54 76 44 M28 79 L72 79 M50 51 L50 60 M22 60 L19.500 98 M78 60 L80.500 98",
+  },
+  tote: {
+    body: "M15 46 L85 46 L89 107 C89 109 87.500 110 85.500 110 L14.500 110 C12.500 110 11 109 11 107 Z",
+    line: "M15 52 L85 52 M31 46 L31 60 L38 60 L38 46 M62 46 L62 60 L69 60 L69 46",
+  },
+  tag: {
+    body: "M50 24 L73 42 L73 98 C73 101 71 103 68 103 L32 103 C29 103 27 101 27 98 L27 42 Z",
+    line: "M31 44 L50 29 L69 44 L69 99 L31 99 Z",
+  },
+} satisfies Partial<Record<AccessoryForm, Drawing>>;
+
 export const isDark = (hex: string) => {
   const [r, g, b] = [1, 3, 5].map((at) => parseInt(hex.slice(at, at + 2), 16));
   return 0.3 * r + 0.59 * g + 0.11 * b < 118;
@@ -153,6 +209,8 @@ export function GarmentDefs() {
         ))}
         <clipPath id="worn-tucked"><path d="M0 -36 H130 V130 H89 V86 H41 V130 H0 Z" /></clipPath>
         <clipPath id="worn-under"><path d="M0 -36 H130 V130 H89 V96.500 H41 V130 H0 Z" /></clipPath>
+        {Object.entries(METAL).map(([k, [light, mid, deep]]) => <linearGradient key={k} id={`metal-${k}`} x1="0" y1="0" x2="1" y2="1"><stop offset="0" stopColor={light} /><stop offset="0.45" stopColor={mid} /><stop offset="0.7" stopColor={light} /><stop offset="1" stopColor={deep} /></linearGradient>)}
+        <linearGradient id="lens-dark" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#1d2622" /><stop offset="1" stopColor="#56675c" /></linearGradient>
         <radialGradient id="floor"><stop offset="0" stopColor="#1c0d16" stopOpacity="0.4" /><stop offset="1" stopColor="#1c0d16" stopOpacity="0" /></radialGradient>
       </defs>
     </svg>
@@ -161,10 +219,65 @@ export function GarmentDefs() {
 
 interface Shown { kind: Kind; color: Color; hex?: string | null; pattern?: Pattern; name?: string }
 
+const METAL = { gold: ["#f1d793", "#c79a3f", "#8d6722"], silver: ["#f6f7f9", "#b9bec6", "#7b818b"] };
+const SEE_THROUGH = /crystal|clear|transparent|translucent/i;
+
+/** Glasses, watches and jewellery: hard, shiny things that the cloth shading does not suit. */
+function Hard({ form, fill, name }: { form: AccessoryForm; fill: string; name: string }) {
+  const [r, g, b] = [1, 3, 5].map((at) => parseInt(fill.slice(at, at + 2), 16));
+  const metal = /gold|brass/i.test(name) || (!/silver|steel/i.test(name) && r - b > 60 && r > 150) ? METAL.gold : METAL.silver;
+  const shine = `metal-${metal === METAL.gold ? "gold" : "silver"}`;
+  if (form === "sunglasses" || form === "glasses") {
+    const aviator = /aviator/i.test(name);
+    const wire = aviator || /\b(?:wire|metal|rimless|titanium|gold|silver)\b/i.test(name);
+    const rim = wire ? `url(#${shine})` : fill;
+    const lens = aviator ? "M12 50 C20 46 36 46 43 50 C45 60 42 76 30 79 C17 80 10 66 12 50 Z"
+      : /round|oval/i.test(name) ? "M44 62 A16.500 16.500 0 1 1 11 62 A16.500 16.500 0 1 1 44 62 Z"
+        : "M14 49 C22 47 36 47 42 49 C44.500 50 44.500 53 44 57 C43 69 39 75.500 28 75.500 C17 75.500 12.500 69 11.500 57 C11 53 11.500 50 14 49 Z";
+    const half = (
+      <>
+        <path d="M12 53 C8 51 6.500 47 8 41 L11 33" fill="none" stroke={rim} strokeWidth={wire ? 1.8 : 3.6} strokeLinecap="round" opacity="0.72" />
+        <path d={lens} fill={form === "sunglasses" ? "url(#lens-dark)" : "#fff"} fillOpacity={form === "sunglasses" ? 0.94 : 0.55} />
+        <path d="M17 66 L31 50 L37 50 L20 71 Z" fill="#fff" opacity={form === "sunglasses" ? 0.13 : 0.6} />
+        <path d={lens} fill="none" stroke={rim} strokeWidth={wire ? 2 : 4.2} strokeOpacity={!wire && SEE_THROUGH.test(name) ? 0.72 : 1} strokeLinejoin="round" />
+        {!wire && <path d={lens} fill="none" stroke="#fff" strokeOpacity="0.28" strokeWidth="0.8" transform="translate(-0.500 -1.100)" />}
+      </>
+    );
+    return (
+      <>
+        <ellipse cx="50" cy="84" rx="40" ry="3" fill="url(#floor)" opacity="0.6" />
+        <path d={aviator ? "M42 50 C47 47.500 53 47.500 58 50 M43 57 C47 53.500 53 53.500 57 57" : "M43.500 56 C46 51.500 54 51.500 56.500 56"} fill="none" stroke={rim} strokeWidth={wire ? 1.900 : 4} strokeLinecap="round" />
+        {half}
+        <g transform="matrix(-1 0 0 1 100 0)">{half}</g>
+      </>
+    );
+  }
+  if (form === "watch") {
+    const strap = /steel|metal|bracelet|link/i.test(name) && !/strap|leather/i.test(name) ? `url(#${shine})` : fill;
+    return (
+      <>
+        <path d="M39 44 L41 8 C41 6 42 5 44 5 L56 5 C58 5 59 6 59 8 L61 44 Z M39 76 L41 112 C41 114 42 115 44 115 L56 115 C58 115 59 114 59 112 L61 76 Z" fill={strap} stroke="#000" strokeOpacity="0.16" strokeWidth="0.5" />
+        <path d="M43 10 V40 M43 80 V110 M57 10 V40 M57 80 V110" stroke="#fff" strokeOpacity="0.35" strokeWidth="0.6" strokeDasharray="1.600 1.200" />
+        <rect x="71" y="57" width="4.500" height="6" rx="1.400" fill={`url(#${shine})`} />
+        <circle cx="50" cy="60" r="22.500" fill={`url(#${shine})`} stroke="#000" strokeOpacity="0.2" strokeWidth="0.5" />
+        <circle cx="50" cy="60" r="18.500" fill="#fbfaf7" stroke="#000" strokeOpacity="0.25" strokeWidth="0.6" />
+        <circle cx="50" cy="60" r="15.500" fill="none" stroke="#2b2b30" strokeWidth="2" strokeDasharray="0.700 7.416" />
+        <path d="M50 60 L42.500 53.500 M50 60 L58.500 49.500" stroke="#2b2b30" strokeWidth="1.500" strokeLinecap="round" />
+      </>
+    );
+  }
+  const band = { fill: "none", stroke: `url(#${shine})` };
+  if (form === "necklace") return <><path d="M20 22 C22 66 40 84 50 86 C60 84 78 66 80 22" {...band} strokeWidth="2.200" strokeDasharray="2.600 1" /><circle cx="50" cy="93" r="6.500" fill={`url(#${shine})`} stroke="#000" strokeOpacity="0.2" strokeWidth="0.5" /></>;
+  return <><ellipse cx="50" cy="64" rx={form === "ring" ? 22 : 34} ry={form === "ring" ? 23 : 22} {...band} strokeWidth={form === "ring" ? 6 : 5} /><ellipse cx="50" cy="63" rx={form === "ring" ? 23 : 35} ry={form === "ring" ? 24 : 23} fill="none" stroke="#fff" strokeOpacity="0.5" strokeWidth="0.8" /></>;
+}
+
 /** One garment laid flat in its 100 by 120 box. */
 function Drawing({ kind, color, hex, pattern = "plain", name = "" }: Shown) {
-  const { side, body, inside } = DRAWINGS[kind];
+  const form = kind === "accessory" ? formOf(name) : null;
   const fill = hex ?? COLORS[color].hex;
+  if (form && form !== "bag" && !(form in ACCESSORIES)) return <Hard form={form} fill={fill} name={name} />;
+  const cloth = form && form !== "bag" ? form : kind;
+  const { side, body, inside }: Drawing = form && form in ACCESSORIES ? ACCESSORIES[form as keyof typeof ACCESSORIES] : DRAWINGS[kind];
   const dark = isDark(fill);
   const tone = dark ? "light" : "dark"; // of the print, so it shows up on the cloth
   const edge = { stroke: "#000", strokeOpacity: dark ? 0.3 : 0.14, strokeWidth: 0.4, strokeLinejoin: "round" as const };
@@ -178,10 +291,14 @@ function Drawing({ kind, color, hex, pattern = "plain", name = "" }: Shown) {
       {inside && <path d={inside} fill={fill} />}
       <path d={body} fill={fill} {...edge} />
       {print && <path d={body} fill={print} />}
-      {kind === "accessory" && <path d="M34 48 V34 C34 14 66 14 66 34 V48" fill="none" stroke={fill} strokeWidth="4" />}
+      {form === "bag" && <path d="M34 48 V34 C34 14 66 14 66 34 V48" fill="none" stroke={fill} strokeWidth="4" />}
+      {form === "tote" && <path d="M34.500 48 C33 6 67 6 65.500 48" fill="none" stroke={fill} strokeWidth="3.600" />}
+      {form === "backpack" && <path d="M43 17 C43 8 57 8 57 17" fill="none" stroke={fill} strokeWidth="3" />}
+      {form === "tag" && <><circle cx="50" cy="37" r="3" fill="#fff" /><path d="M50 37 C46 26 58 22 54 10" fill="none" stroke="#8a8a92" strokeWidth="1" /></>}
       {kind === "sneakers" && <path d="M7.5 80 L92 80 L92 88 L8 88 Z" fill="#fff" fillOpacity="0.85" />}
       {/* Folds, seams and weave, from scripts/cloth.py. */}
-      <image href={`/cloth/${kind}.webp`} width="100" height="120" />
+      <image href={`/cloth/${cloth}.webp`} width="100" height="120" />
+      {form === "belt" && <><rect x="40" y="60" width="20" height="23" rx="3.500" fill="none" stroke="url(#metal-silver)" strokeWidth="3.400" /><path d="M41 71.500 L59 71.500" stroke="url(#metal-silver)" strokeWidth="2.400" /></>}
       {rollNeck && (
         <>
           <path d="M36 24 C36.500 17 37.500 12 39 8.500 C45 6 55 6 61 8.500 C62.500 12 63.500 17 64 24 C58 30.500 42 30.500 36 24 Z" fill={fill} {...edge} />
