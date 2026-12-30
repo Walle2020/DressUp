@@ -5,7 +5,7 @@ import { currentUser, getAuth } from "./auth";
 import { accountActive, ComposioError, composioConfigured, proxyGet, type GoogleApp } from "./composio";
 import { connectedAccount } from "./connections";
 import { getDb, schema } from "./db";
-import { receiptText, type MailPart } from "./email";
+import { receiptText, sentOn, type MailPart } from "./email";
 import type { CalendarEvent } from "./stylist/occasion";
 import { GOOGLE_SCOPES } from "./google-scopes";
 
@@ -128,7 +128,7 @@ async function readReceipt(get: Get, id: string) {
   return {
     from: header("from"),
     subject: header("subject"),
-    date: new Date(Number(message.internalDate)).toISOString().slice(0, 10),
+    date: sentOn(header("date"), Number(message.internalDate)),
     text: receiptText(message.payload),
   };
 }

@@ -47,3 +47,9 @@ export function trustedImage(url: string | null, source: string): string | null 
     return null;
   }
 }
+
+/** The day an email was sent. Mail copied in from another account can arrive years later, so its own date wins, unless it is missing or in the future. */
+export function sentOn(header: string | null | undefined, received: number): string {
+  const sent = Date.parse(header ?? "");
+  return new Date(sent > 0 && sent < received ? sent : received).toISOString().slice(0, 10);
+}

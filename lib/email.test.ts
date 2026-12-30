@@ -1,5 +1,5 @@
-import { expect, it } from "vitest";
-import { receiptText, trustedImage } from "./email";
+import { describe, expect, it } from "vitest";
+import { receiptText, trustedImage, sentOn } from "./email";
 
 const encode = (s: string) => ({ data: Buffer.from(s).toString("base64url") });
 const html = `<style>.x{}</style><p>Thanks for your order</p>
@@ -36,4 +36,14 @@ it("survives deliberately nested HTML", () => {
   const start = performance.now();
   receiptText({ mimeType: "text/html", body: encode("<div>".repeat(150_000) + "x") });
   expect(performance.now() - start).toBeLessThan(3000);
+});
+
+describe("when an email was sent", () => {
+  const received = Date.parse("2026-12-30T12:00:00Z");
+  it("goes by the email's own date, however late it was copied in", () => {
+    expect(sentOn("Tue, 4 Mar 2025 09:12:00 -0500", received)).toBe("2025-03-04");
+  });
+  it("falls back to when it arrived", () => {
+    for (const bad of [undefined, "", "not a date", "Fri, 1 Jan 2038 00:00:00 +0000"]) expect(sentOn(bad, received)).toBe("2026-12-30");
+  });
 });
