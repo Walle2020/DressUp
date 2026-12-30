@@ -120,15 +120,20 @@ code { font-size: 0.9em; overflow-wrap: anywhere; }
 .picks .with > a { width: 3.4rem; flex: none; background: #fff; }
 .picks .with .link { margin-left: auto; font-size: 0.9375rem; white-space: nowrap; }
 .picks .with > span { flex-basis: 100%; margin: 0; font-size: 1.0625rem; line-height: 1.25; }
-@media (max-width: 67.99rem) { .picks { order: -1; } }
+@media (max-width: 59.99rem) { .picks { order: -1; } }
 @media (min-width: 56rem) {
   .aisles .dresser { grid-template-columns: minmax(0, 1fr); gap: 1.25rem; }
   .aisles .stage { position: relative; top: auto; }
   .aisles .unit { width: auto; height: clamp(18.5rem, 47svh, 30rem); }
   .aisles .rack > ul { grid-template-columns: repeat(auto-fill, minmax(7rem, 1fr)); }
 }
-@media (min-width: 68rem) {
-  .aisles { grid-template-columns: minmax(0, 1.85fr) minmax(0, 1fr); }
+@media (min-width: 60rem) {
+  /* Equal halves. */
+  .aisles { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .aisles .rack .products { grid-template-columns: repeat(3, 1fr); }
+  .picks .products.one .product { grid-template-columns: clamp(8.5rem, 13vw, 11rem) 1fr; column-gap: 1.25rem; }
+  .picks .products.one .art { height: clamp(10rem, 15vw, 13rem); }
+  .picks .product > strong { font-size: 1.125rem; }
   .picks > ul { display: grid; margin-inline: 0; padding-inline: 0; }
 }
 .products.one { display: block; }
