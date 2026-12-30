@@ -22,7 +22,7 @@ async function secretRefused(): Promise<boolean> {
 /** What to tell someone whom Google sent back without a working sign-in. */
 export async function signInError(code: unknown): Promise<string | null> {
   if (typeof code !== "string" || !/^\w{1,60}$/.test(code)) return null;
-  if (code === "access_denied") return "Google did not give permission, so you are not signed in. Try again, and choose Continue on Google's page.";
+  if (code === "access_denied") return "Google did not give permission, so you are not signed in. Try again, and choose Continue on Google's page. If Google says access is blocked, DressUp's owner needs to add your address to its testers first.";
   if (code.startsWith("state_") || code === "please_restart_the_process") return "That sign-in expired or began on another address. Try again from here.";
   if (code === "invalid_code") {
     return (await secretRefused())

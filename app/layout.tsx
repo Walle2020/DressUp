@@ -37,7 +37,8 @@ export default async function Layout({ children }: { children: ReactNode }) {
         <FigureTone />
         <header className="top">
           <div className="wide">
-            <Link href="/" className="brand">DressUp</Link>
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <Link href="/" className="brand"><img src="/icon.svg" alt="" width="30" height="30" />DressUp</Link>
             {user && <Nav started={started} />}
           </div>
         </header>

@@ -34,11 +34,14 @@ export function Mascot({ sky, wears = [] }: { sky: Sky; wears?: Wearable[] }) {
       {/* Far legs */}
       <path d="M72 84 L77 99 M107 84 L113 99" stroke={shade} strokeWidth="9" strokeLinecap="round" />
       {foot(78, true)}{foot(114, true)}
+      {/* The crest, which a hat covers. */}
+      {!has("hat") && <path d="M92 54 C90 42 92 31 98 22 C106 26 116 28 126 32 L112 56 Z" fill={skin} stroke={skin} strokeWidth="3" strokeLinejoin="round" />}
       {/* Body and head in one line */}
       <path d="M46 88 C44 62 66 46 92 49 C96 40 104 33 112 31 C130 28 150 44 153 62 C154 70 148 74 140 75 C130 76 124 78 118 84 C108 95 62 98 46 88 z" fill={skin} />
       <path d="M58 91 C76 96 106 94 118 84 C122 79 128 77 134 76 C120 72 112 80 100 84 C86 88 70 87 58 91 z" fill={light} opacity="0.75" />
       <path d="M56 63 l-3 -6 7 1 l0 -7 7 3 l1 -7 7 4 l3 -6 6 5" fill="none" stroke={shade} strokeWidth="2.600" strokeLinejoin="round" strokeLinecap="round" />
       <g fill={light} opacity="0.7"><circle cx="66" cy="68" r="3.600" /><circle cx="79" cy="62" r="2.800" /><circle cx="80" cy="75" r="3.200" /><circle cx="93" cy="66" r="3.600" /></g>
+      {!has("hat") && <path d="M98 22 C94 34 95 46 101 57" fill="none" stroke={shade} strokeWidth="2.600" strokeLinecap="round" />}
       {/* Near legs */}
       <path d="M62 82 L58 99 M100 82 L95 99" stroke={skin} strokeWidth="10" strokeLinecap="round" />
       {foot(58)}{foot(95)}

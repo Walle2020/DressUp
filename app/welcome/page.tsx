@@ -3,6 +3,7 @@ import Link from "next/link";
 import { SignIn, SignOut } from "@/components/client";
 import { Figure } from "@/components/figure";
 import { GarmentArt } from "@/components/garment-art";
+import { Tip } from "@/components/mascot";
 import { Rail } from "@/components/rail";
 import { currentUser } from "@/lib/auth";
 import { composioConfigured } from "@/lib/composio";
@@ -75,6 +76,7 @@ export default async function Welcome({ searchParams }: { searchParams: Promise<
         <div className="wide">
           <h2>Dressed for the day you&apos;re having</h2>
           <p>Every morning, two outfits from your own clothes, picked for the weather and whether it&apos;s a workday or a day off.</p>
+          <Tip sky="mild">I&apos;m Hue. I change with the day, and I&apos;ll help you do the same.</Tip>
           <div className="days">
             {DAYS.map(({ sky, day, brief, pieces }, i) => (
               <figure key={day} className={`sky-${sky}`}>
