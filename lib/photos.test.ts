@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { alreadyHave, cropArea, readingSize, samePicture, THUMB } from "./photos";
+import { alreadyHave, cropArea, newest, readingSize, samePicture, takenAt, THUMB } from "./photos";
 
 describe("photos", () => {
   it("shrinks to a size the reader leaves alone, keeping the shape", () => {
@@ -53,4 +53,18 @@ describe("repeats", () => {
   it("does not join different patterns, or guess about something from a receipt", () => {
     expect(alreadyHave(item, [have("a", { pattern: "striped" }), have("b", { source: "gmail" })], new Set())).toBeUndefined();
   });
+});
+
+describe("the newest photos", () => {
+  const photo = (taken: string | null, lastModified: number) => Object.assign(new Blob([`Exif junk ${taken ? `2026:12:01 10:00:00 ${taken}` : ""} more`]), { lastModified });
+  it("goes by the camera's date, then the file's", async () => {
+    const files = [photo("2024:05:01 09:30:00", 9e12), photo("2026:11:20 08:00:00", 0), photo(null, Date.UTC(2025, 5, 1)), photo("2026:10:02 08:00:00", 0)];
+    const best = await newest(files, 3);
+    expect(best.map((f) => files.indexOf(f))).toEqual([1, 3, 2]);
+  });
+  it("leaves a choice within the limit in its own order", async () => {
+    const files = [photo("2020:01:01 00:00:00", 0), photo("2026:01:01 00:00:00", 0)];
+    expect(await newest(files)).toBe(files);
+  });
+  it("finds no date where there is none", () => expect(takenAt(new Uint8Array([1, 2, 3]))).toBeNull());
 });

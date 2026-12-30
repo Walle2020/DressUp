@@ -3,8 +3,8 @@ import type { Color, Kind, Pattern } from "./wardrobe";
 
 /** Photos per request: enough for the reader to spot repeats, small enough for the request limit. */
 export const BATCH = 4;
-/** About a year of photos of one person. */
-export const MAX_PHOTOS = 400;
+/** Read from one choice, newest first. More than this takes a phone too long to hand over. */
+export const MAX_PHOTOS = 100;
 /** Batches read at the same time. */
 export const LANES = 3;
 
@@ -64,6 +64,25 @@ export function samePicture(a: Uint8ClampedArray, b: Uint8ClampedArray): boolean
     total += spot;
   }
   return total / (a.length / 4) < 18;
+}
+
+/** When a photo was taken, from the details a camera writes near the start of a JPEG or HEIC file. Null if there are none. */
+export function takenAt(start: Uint8Array): number | null {
+  const text = new TextDecoder("latin1").decode(start);
+  // The first date can be when it was edited. The original one is never later.
+  const dates = [...text.matchAll(/((?:19|20)\d\d):(\d\d):(\d\d) (\d\d):(\d\d):(\d\d)/g)].map(([, y, mo, d, h, mi, s]) => Date.UTC(+y, +mo - 1, +d, +h, +mi, +s));
+  return dates.length ? Math.min(...dates) : null;
+}
+
+/** The newest `limit` photos. A phone can stamp a copy with the moment it was chosen, so the camera's own date comes first. */
+export async function newest<T extends Blob & { lastModified: number }>(files: T[], limit = MAX_PHOTOS): Promise<T[]> {
+  if (files.length <= limit) return files;
+  const dated: { file: T; at: number }[] = [];
+  for (const file of files) {
+    const start = await file.slice(0, 131_072).arrayBuffer().catch(() => new ArrayBuffer(0));
+    dated.push({ file, at: takenAt(new Uint8Array(start)) ?? file.lastModified });
+  }
+  return dated.sort((a, b) => b.at - a.at).slice(0, limit).map((d) => d.file);
 }
 
 interface Seen { id: string; name: string; kind: Kind; color: Color; pattern: Pattern; source: string }

@@ -69,8 +69,9 @@ The message is an order confirmation, a receipt, or a notice about a return, exc
 }
 
 const photoItem = item.omit({ imageUrl: true }).extend({
+  hex: z.string().describe("The main fabric colour as a hex code, as it would look in plain daylight. Allow for shadow, tinted light and filters: white shoes in shade are still white"),
   photo: z.number().describe("Number of the photo that shows this item most clearly"),
-  box: z.array(z.number()).describe("[x1, y1, x2, y2] in pixel coordinates: the tightest box around the item in that photo"),
+  box: z.array(z.number()).describe("[x1, y1, x2, y2] in pixel coordinates: the tightest box around the item in that photo. For shoes, box only the one of the pair that shows best"),
   timesSeen: z.number().describe("How many of these photos the item appears in"),
   alreadyListed: z.string().nullable().describe("The code of the wardrobe entry this clearly is, such as W12; otherwise null"),
 });

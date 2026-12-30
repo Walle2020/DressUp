@@ -5,14 +5,16 @@ import { ProfileFields } from "@/components/profile-fields";
 import { requireUser } from "@/lib/auth";
 import { AccessNote, ConnectionResult } from "@/components/connection";
 import { composioConfigured } from "@/lib/composio";
-import { getProfile } from "@/lib/data";
+import { getGarments, getProfile } from "@/lib/data";
+import { getToKnow } from "@/lib/profile-guess";
 import { googleConfigured } from "@/lib/env";
 import { googleConnected } from "@/lib/google";
 
 export default async function You({ searchParams }: { searchParams: Promise<{ google?: string | string[] }> }) {
   const { google } = await searchParams;
   const user = await requireUser();
-  const profile = await getProfile(user.id);
+  const [saved, garments] = await Promise.all([getProfile(user.id), getGarments(user.id)]);
+  const profile = await getToKnow(user, saved, garments);
   const composio = composioConfigured();
   const signedIn = googleConfigured && !user.isAnonymous;
   const connected = signedIn && (await googleConnected("gmail"));

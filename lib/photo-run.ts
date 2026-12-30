@@ -1,4 +1,4 @@
-import { BATCH, cropArea, LANES, MAX_PHOTOS, readingSize, samePicture, THUMB, type Box, type PhotoResult } from "./photos";
+import { BATCH, cropArea, LANES, newest, readingSize, samePicture, THUMB, type Box, type PhotoResult } from "./photos";
 
 /**
  * Reads a year of photos from the browser. It lives outside any page, so it carries on while someone looks around.
@@ -17,13 +17,15 @@ export interface RunState {
   /** Read on an earlier visit. */
   before: number;
   unread: number;
+  /** Left out because newer ones were chosen too. */
+  older: number;
   asks: Ask[];
   /** Latest crops, to show something is happening. */
   finds: string[];
   error?: string;
 }
 
-const EMPTY: RunState = { working: false, total: 0, done: 0, found: 0, again: 0, repeats: 0, before: 0, unread: 0, asks: [], finds: [] };
+const EMPTY: RunState = { working: false, total: 0, done: 0, found: 0, again: 0, repeats: 0, before: 0, unread: 0, older: 0, asks: [], finds: [] };
 /** Reading four photos takes seconds. A request silent for this long is not coming back. */
 const GIVE_UP_MS = 60_000;
 const wait = (ms: number) => new Promise((done) => setTimeout(done, ms));
@@ -34,6 +36,24 @@ function draw(image: ImageBitmap, area: Size & { x: number; y: number }, width: 
   canvas.height = Math.max(1, Math.round(height));
   canvas.getContext("2d")!.drawImage(image, area.x, area.y, area.width, area.height, 0, 0, canvas.width, canvas.height);
   return canvas;
+}
+/** Opens a photo in whatever way this browser can. Only Safari reads an iPhone's HEIC photos by itself. */
+async function decode(file: File): Promise<ImageBitmap | null> {
+  const own = await createImageBitmap(file, { imageOrientation: "from-image" }).catch(() => null);
+  if (own) return own;
+  const url = URL.createObjectURL(file);
+  try {
+    const img = new Image();
+    img.src = url;
+    await img.decode();
+    return await createImageBitmap(img);
+  } catch {
+    // A large download, so it is fetched only once a photo needs it.
+    const { heicTo, isHeic } = await import("heic-to/next");
+    return (await isHeic(file)) ? await heicTo({ blob: file, type: "bitmap" }) : null;
+  } finally {
+    URL.revokeObjectURL(url);
+  }
 }
 /** Safari holds on to a canvas's memory until it is emptied. */
 const release = (canvas: HTMLCanvasElement) => { canvas.width = 0; canvas.height = 0; };
@@ -59,6 +79,7 @@ class PhotoRun {
   private chosen: File[] = [];
   private flush?: ReturnType<typeof setTimeout>;
   private awake?: WakeLockSentinel;
+  private sorting = false;
 
   subscribe = (listener: () => void) => { this.listeners.add(listener); return () => { this.listeners.delete(listener); }; };
   snapshot = () => this.state;
@@ -72,12 +93,18 @@ class PhotoRun {
     if (n) this.set({ [key]: this.state[key] + n });
   }
 
-  start(files: File[], account: string) {
+  async start(files: File[], account: string) {
     if (!files.length || this.state.working) return;
     this.store = `dressup-photos-${account}`;
     try { this.read = new Set(JSON.parse(localStorage.getItem(this.store) ?? "[]")); } catch { this.read = new Set(); }
-    this.chosen = files.slice(0, MAX_PHOTOS);
-    this.begin(files.length > MAX_PHOTOS ? `Reading the first ${MAX_PHOTOS}. Add the rest afterwards.` : undefined);
+    // Shown at once: finding the newest of several hundred takes a moment.
+    this.sorting = true;
+    this.files = [];
+    this.set({ ...EMPTY, asks: this.state.asks, working: true, total: files.length });
+    this.chosen = await newest(files);
+    if (!this.sorting) return this.set({ working: false, total: 0 });
+    this.sorting = false;
+    this.begin(files.length - this.chosen.length);
   }
 
   /** Reads photos that were skipped as already read, for someone who removed clothes and wants them back. */
@@ -87,17 +114,18 @@ class PhotoRun {
     this.begin();
   }
 
-  private begin(error?: string) {
+  private begin(older = 0) {
     this.files = [...this.chosen];
     this.thumbs = [];
     this.failures = 0;
     // Group photos from an earlier choice still need an answer.
-    this.set({ ...EMPTY, asks: this.state.asks, total: this.files.length, error });
+    this.set({ ...EMPTY, asks: this.state.asks, working: true, total: this.files.length, older });
     this.pump();
   }
 
   /** Batches already sent are finished, because they are paid for. */
   stop() {
+    if (this.sorting) { this.sorting = false; return; }
     this.set({ total: this.state.total - this.files.length });
     this.files = [];
   }
@@ -141,9 +169,9 @@ class PhotoRun {
   }
 
   private pump() {
-    if (!this.state.working) {
-      this.set({ working: true });
-      void navigator.wakeLock?.request("screen").then((lock) => { if (this.state.working) this.awake = lock; else void lock.release(); }).catch(() => {});
+    if (!this.state.working) this.set({ working: true });
+    if (!this.awake) {
+      void navigator.wakeLock?.request("screen").then((lock) => { if (this.state.working && !this.awake) this.awake = lock; else void lock.release(); }).catch(() => {});
     }
     while (this.lanes < LANES) {
       this.lanes++;
@@ -183,7 +211,7 @@ class PhotoRun {
 
   /** Shrinks a photo for reading. Null means it was a repeat or could not be opened, which is counted here. */
   private async open(file: File, person?: { box: Box; size: Size }): Promise<Shot | null> {
-    const image = await createImageBitmap(file, { imageOrientation: "from-image" }).catch(() => null);
+    const image = await decode(file).catch(() => null);
     const area = image && (person ? cropArea(person.box, person.size, image) : { x: 0, y: 0, width: image.width, height: image.height });
     if (!image || !area) {
       image?.close();

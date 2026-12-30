@@ -1,9 +1,10 @@
 import { describe, expect, it } from "vitest";
 import { SAMPLE } from "@/lib/sample";
 import { KINDS, slotOf, type Color, type Kind, type Piece } from "@/lib/wardrobe";
-import { headline, takeAlong } from "./brief";
-import { explain, GOOD_ENOUGH, likeness, rankOutfits, suggest, surprises, targetWarmth, TOO_ALIKE } from "./engine";
-import { findGaps, taste } from "./gaps";
+import { headline, tipFor } from "./brief";
+import { explain, GOOD_ENOUGH, likeness, rankOutfits, scoreOutfit, suggest, surprises, targetWarmth, TOO_ALIKE } from "./engine";
+import { findGaps, taste, dealGaps, gapsOn } from "./gaps";
+import { addDays } from "../dates";
 import { learn, type Turned } from "./learn";
 import { occasionFor } from "./occasion";
 import { parseForecast } from "./weather";
@@ -121,11 +122,21 @@ describe("the day in words", () => {
     expect(headline(cold, pitch)).toBe("Freezing and wet, with “Client pitch” at 13:00");
     expect(headline(undefined, occasionFor("2026-12-26", [], 3))).toBe("Dressing for a day off");
   });
-  it("suggests an umbrella only when nothing keeps the rain off", () => {
+  it("gives one friendly tip, and dresses the mascot to match", () => {
     const day = occasionFor("2026-12-28", [], 3);
-    expect(takeAlong(cold, day, wardrobe)).toEqual(["an umbrella", "a hat", "gloves"]);
+    expect(tipFor(cold, day)).toEqual({ text: "Brr, it's cold out there. Take a hat, gloves, and an umbrella.", wears: ["hat", "gloves", "umbrella"] });
     const shell: Piece = { ...wardrobe[0], kind: "raincoat", waterproof: true };
-    expect(takeAlong(cold, day, [shell])).toEqual(["a hat", "gloves"]);
+    expect(tipFor(cold, day, [shell])?.text).toBe("Brr, it's cold out there. Take a hat and gloves.");
+    expect(tipFor({ ...cold, snow: true }, day)).toEqual({ text: "Snow today. Take a hat and gloves.", wears: ["hat", "gloves"] });
+    expect(tipFor({ ...cold, dressForC: 12, windKmh: 50 }, day)).toEqual({ text: "Wet and windy. Take something with a hood.", wears: [] });
+    expect(tipFor({ ...cold, dressForC: 27, highC: 30, lowC: 22, rainChance: 0, uv: 8 }, day)?.wears).toEqual(["sunglasses"]);
+  });
+  it("has something to say on an easy day, and nothing without a forecast", () => {
+    const day = occasionFor("2026-12-28", [], 3);
+    const easy = { ...cold, dressForC: 18, highC: 20, lowC: 14, rainChance: 5 };
+    expect(tipFor(easy, day)?.text).toMatch(/^No umbrella/);
+    expect(tipFor({ ...easy, highC: 24, lowC: 10 }, day)?.text).toMatch(/layer/);
+    expect(tipFor(undefined, day)).toBeNull();
   });
 });
 
@@ -275,5 +286,51 @@ describe("a surprise", () => {
         if (ctx.tempC < 10) expect(o.pieces.map((p) => p.kind)).not.toEqual(expect.arrayContaining(["shorts"]));
       }
     }
+  });
+});
+
+describe("how an outfit felt", () => {
+  const worn = (felt: "great" | "fine" | "off", ...ids: string[]) => ({ garmentIds: ids, felt });
+  const kindOf = (id: string) => wardrobe.find((p) => p.id === id)?.kind;
+  const of = (slot: string) => wardrobe.filter((p) => slotOf(p) === slot).map((p) => p.id);
+  const [top, bottom, shoes] = [of("top")[0], of("bottom")[0], of("shoes")[0]];
+  const from = (...list: ReturnType<typeof worn>[]) => learn([], "2026-12-30", "work", kindOf, list).clashes;
+
+  it("brings back what felt great a little more, and what did not less", () => {
+    const pieces = [top, bottom, shoes].map((id) => wardrobe.find((p) => p.id === id)!);
+    const score = (clashes: ReturnType<typeof from>) => scoreOutfit(pieces, { tempC: 15, rain: false, formality: 3, clashes }, []);
+    expect(score(from(worn("great", top, bottom, shoes)))).toBeCloseTo(score([]) + 2);
+    expect(score(from(worn("off", top, bottom, shoes)))).toBeCloseTo(score([]) - 5);
+  });
+  it("goes by the newest answer, counts it once, and ignores fine", () => {
+    expect(from(worn("great", top, bottom), worn("great", bottom, top))).toHaveLength(1);
+    expect(from(worn("great", top, bottom), worn("off", top, bottom))).toEqual([{ ids: [top, bottom], cost: 5 }]);
+    expect(from(worn("fine", top, bottom))).toEqual([]);
+  });
+});
+
+describe("the day's suggestions", () => {
+  const ranked = (["coat", "shoes", "blazer", "coat", "boots", "polo", "jeans", "shoes", "sweater", "skirt", "shirt"] as const).map((kind, n) => ({ kind, n }));
+  const on = (day: string) => dealGaps(ranked, day);
+  it("changes completely from one day to the next, and holds still within a day", () => {
+    for (let d = 0; d < 10; d++) {
+      const [a, b] = [on(addDays("2026-12-30", d)), on(addDays("2026-12-30", d + 1))];
+      expect(a).toHaveLength(3);
+      expect(a.some((g) => b.includes(g))).toBe(false);
+      expect(new Set(a.map((g) => g.kind)).size).toBe(3);
+    }
+    expect(on("2026-12-30")).toEqual(on("2026-12-30"));
+  });
+  it("gives every day one of the best", () => {
+    for (let d = 0; d < 3; d++) expect(on(addDays("2026-12-30", d))[0].n).toBeLessThan(4);
+  });
+  it("copes with little or nothing to suggest", () => {
+    expect(dealGaps([], "2026-12-30")).toEqual([]);
+    expect(dealGaps(ranked.slice(0, 2), "2026-12-30")).toHaveLength(2);
+  });
+  it("draws on more than a few ideas for an ordinary wardrobe", () => {
+    const shopper = { workFormality: 3, shopFor: "men" as const, style: null, ageRange: null };
+    const seen = new Set(Array.from({ length: 7 }, (_, d) => gapsOn(addDays("2026-12-30", d), wardrobe, shopper)).flat().map((g) => g.name));
+    expect(seen.size).toBeGreaterThanOrEqual(6);
   });
 });

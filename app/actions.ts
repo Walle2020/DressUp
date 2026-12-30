@@ -18,10 +18,10 @@ import type { ImportResult } from "@/lib/mail";
 import { ComposioKeyError, composioConfigured, isGoogleApp } from "@/lib/composio";
 import { beginConnection, deleteUser, disconnect } from "@/lib/connections";
 import { OVER, useQuota } from "@/lib/quota";
-import { isAgeRange, isSpend, isStyle } from "@/lib/person";
+import { isAgeRange, isSpend, isStyle, told } from "@/lib/person";
 import { SAMPLE } from "@/lib/sample";
 import { STAPLES } from "@/lib/stylist/gaps";
-import { isReason } from "@/lib/stylist/learn";
+import { isFelt, isReason } from "@/lib/stylist/learn";
 import { isOccasion } from "@/lib/stylist/occasion";
 import { findPlace } from "@/lib/stylist/weather";
 import { isSportShoe } from "@/lib/stylist/sense";
@@ -75,14 +75,17 @@ export async function saveSettings(_: FormState, form: FormData): Promise<FormSt
   const user = await requireUser();
   const current = await getProfile(user.id);
   const city = String(form.get("city") ?? "").trim().slice(0, 100);
-  const workFormality = Number(form.get("workFormality"));
   const units = form.get("units") === "C" ? "C" : "F";
-  const shop = form.get("shopFor");
-  const shopFor = shop === "men" || shop === "women" ? shop : "all";
-  const runs = form.get("runs");
-  const age = form.get("ageRange");
-  const style = form.get("style");
-  const spend = form.get("spend");
+  // A question left alone sends nothing, and stays a question.
+  const { shopFor, runs, ageRange, style, spend, workFormality } = Object.fromEntries(form) as Record<string, string | undefined>;
+  const answers = {
+    ...((shopFor === "men" || shopFor === "women" || shopFor === "all") && { shopFor }),
+    ...((runs === "cold" || runs === "hot" || runs === "average") && { runs }),
+    ...((isAgeRange(ageRange) || ageRange === "") && { ageRange: ageRange || null }),
+    ...((isStyle(style) || style === "") && { style: style || null }),
+    ...(isSpend(spend) && { spend }),
+    ...(/^[1-5]$/.test(workFormality ?? "") && { workFormality: Number(workFormality) }),
+  };
 
   let place = {};
   let error: string | undefined;
@@ -100,12 +103,7 @@ export async function saveSettings(_: FormState, form: FormData): Promise<FormSt
     .update(profile)
     .set({
       units,
-      shopFor,
-      ageRange: isAgeRange(age) ? age : null,
-      style: isStyle(style) ? style : null,
-      spend: isSpend(spend) ? spend : null,
-      runs: runs === "cold" || runs === "hot" ? runs : "average",
-      workFormality: workFormality >= 1 && workFormality <= 5 ? Math.round(workFormality) : 3,
+      ...told(current, answers),
       ...place,
     })
     .where(eq(profile.userId, user.id));
@@ -135,7 +133,7 @@ export async function saveCity(_: FormState, form: FormData): Promise<FormState>
 export async function setShopFor(shopFor: Profile["shopFor"]) {
   const user = await requireUser();
   if (!["women", "men", "all"].includes(shopFor)) return;
-  await (await getDb()).update(profile).set({ shopFor }).where(eq(profile.userId, user.id));
+  await (await getDb()).update(profile).set(told(await getProfile(user.id), { shopFor })).where(eq(profile.userId, user.id));
   refresh();
 }
 
@@ -300,7 +298,14 @@ export async function chooseOutfit(day: string, garmentIds: string[]) {
   if (!owned.length) return;
   const ids = owned.map((g) => g.id);
   await db.insert(wear).values({ userId: user.id, day, garmentIds: ids })
-    .onConflictDoUpdate({ target: [wear.userId, wear.day], set: { garmentIds: ids } });
+    .onConflictDoUpdate({ target: [wear.userId, wear.day], set: { garmentIds: ids, felt: null } });
+  refresh();
+}
+
+export async function rateOutfit(day: string, felt: string) {
+  const user = await requireUser();
+  if (!isDay(day) || !isFelt(felt)) return;
+  await (await getDb()).update(wear).set({ felt }).where(and(eq(wear.userId, user.id), eq(wear.day, day)));
   refresh();
 }
 

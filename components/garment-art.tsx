@@ -195,6 +195,7 @@ function Drawing({ kind, color, hex, pattern = "plain", name = "" }: Shown) {
 }
 
 /** A garment's own picture, or a drawing of it when there is none or it no longer loads.
+ * Something spotted in the owner's photos is drawn too: a tile is for the garment, not for the people and pavement around it.
  * `decorative` is for pictures with the name written beside them. */
 export function GarmentArt({ imageUrl, decorative, name, ...shown }: Shown & { imageUrl?: string | null; decorative?: boolean }) {
   const label = decorative ? "" : name ?? KINDS[shown.kind].label;
@@ -203,5 +204,6 @@ export function GarmentArt({ imageUrl, decorative, name, ...shown }: Shown & { i
       <Drawing {...shown} name={name} />
     </svg>
   );
+  if (imageUrl?.startsWith("/api/picture/")) return drawing;
   return imageUrl ? <Photo src={imageUrl} alt={label}>{drawing}</Photo> : drawing;
 }

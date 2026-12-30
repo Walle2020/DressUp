@@ -4,7 +4,10 @@ import { after } from "next/server";
 import { ActionButton, CityForm, NotForMe, TimezoneSync } from "@/components/client";
 import { Diary, Progress, Swatches } from "@/components/diary";
 import { Dressed, WearButton } from "@/components/dressed";
+import { Feel } from "@/components/feel";
+import { Figure } from "@/components/figure";
 import { Look } from "@/components/look";
+import { Tip } from "@/components/mascot";
 import { Spin } from "@/components/spin";
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
@@ -17,12 +20,13 @@ import { lookKey, lookUrl, readyLooks } from "@/lib/look";
 import { eventsOn, googleConnected, GoogleAccessError } from "@/lib/google";
 import { explain, GOOD_ENOUGH, suggest, surprises, type DayContext } from "@/lib/stylist/engine";
 import { RUNS_SHIFT } from "@/lib/person";
-import { headline, planOf, skyOf, takeAlong } from "@/lib/stylist/brief";
+import { headline, planOf, skyOf, tipFor } from "@/lib/stylist/brief";
 import { choose, type Chosen } from "@/lib/stylist/choose";
 import { learn } from "@/lib/stylist/learn";
 import { lesson, payoff } from "@/lib/stylist/payoff";
 import { occasionFor, type CalendarEvent } from "@/lib/stylist/occasion";
 import { getForecast } from "@/lib/stylist/weather";
+import { getToKnow } from "@/lib/profile-guess";
 import { matchShades } from "@/lib/shade";
 import { understand } from "@/lib/understand";
 import { slotOf } from "@/lib/wardrobe";
@@ -61,7 +65,7 @@ export default async function Today() {
   const weather = forecast?.get(day);
   const occasion = occasionFor(day, events, profile.workFormality);
   const byId = new Map(owned.map((g) => [g.id, g]));
-  const learned = learn(verdicts, day, occasion.key, (id) => byId.get(id)?.kind);
+  const learned = learn(verdicts, day, occasion.key, (id) => byId.get(id)?.kind, wears.filter((w) => w.day < day).sort((a, b) => (a.day < b.day ? -1 : 1)));
   // Style shows on days without a dress code. Work and events set their own.
   const leisure = ["relaxed", "home", "travel", "dinner"].includes(occasion.key);
   const lean = !leisure ? 0 : profile.style === "classic" ? 0.5 : profile.style === "relaxed" || profile.style === "sporty" ? -0.5 : 0;
@@ -79,17 +83,18 @@ export default async function Today() {
   const history = wears.map((w) => ({ daysAgo: daysBetween(w.day, day), garmentIds: w.garmentIds }));
   const chosen = (wears.find((w) => w.day === day)?.garmentIds ?? []).flatMap((id) => byId.get(id) ?? []);
   const past = diary.filter((w) => w.day < day).sort((a, b) => (a.day < b.day ? 1 : -1)).slice(0, 12)
-    .map((w) => ({ day: w.day, pieces: w.garmentIds.flatMap((id) => byId.get(id) ?? []) })).filter((w) => w.pieces.length);
+    .map((w) => ({ day: w.day, felt: w.felt, pieces: w.garmentIds.flatMap((id) => byId.get(id) ?? []) })).filter((w) => w.pieces.length);
   const reward = chosen.length > 0 && payoff(chosen, owned, diary, day);
+  // Asked while it is still fresh. After a few days nobody remembers.
+  const last = past[0] && daysBetween(past[0].day, day) <= 4 ? past[0] : null;
   const [turned] = verdicts.filter((v) => v.day === day).sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime());
-  const tips = (pieces: Parameters<typeof takeAlong>[2]) => {
-    const take = takeAlong(weather, occasion, pieces);
-    return take.length > 0 && <p>Take {new Intl.ListFormat("en").format(take)}.</p>;
-  };
+  const tip = tipFor(weather, occasion, chosen);
 
   const long = profile.shopFor === "women";
   const ai = canUseAi(user) && !example;
   after(() => matchShades(user.id, owned));
+  // Ready before anyone opens You or Shop.
+  after(() => getToKnow(user, profile, owned));
   /** The realistic picture of each outfit, if it has been made before. */
   const pictures = async (outfits: Garment[][]) => {
     if (!ai || !picturesOn()) return outfits.map(() => undefined);
@@ -136,7 +141,6 @@ export default async function Today() {
                 {o.score < GOOD_ENOUGH && <li>A compromise: your wardrobe has no strong match for today. <Link href="/shop">See what would help</Link></li>}
                 {[...(o.why ? [o.why] : []), ...explain(o, ctx, history, Boolean(weather))].slice(0, 2).map((r) => <li key={r}>{r}</li>)}
               </ul>
-              {tips(o.pieces)}
             </Look>
           ))}
         </div>
@@ -160,8 +164,15 @@ export default async function Today() {
               : <CityForm />}
           {note && <p className="error">{note}</p>}
           {waiting > 0 && <p><Link href="/wardrobe/review">{waiting} new {waiting === 1 ? "piece is" : "pieces are"} waiting</Link> for you to look over.</p>}
+          {tip ? <Tip sky={skyOf(weather)} wears={tip.wears}>{tip.text}</Tip>
+            : !profile.city && <Tip sky="mild">I&apos;m Hue. Tell me your city and I&apos;ll watch the weather for you.</Tip>}
         </section>
 
+        {last && (
+          <Feel key={last.day} day={last.day} felt={last.felt} when={daysBetween(last.day, day) === 1 ? "yesterday's" : `${format(last.day, { weekday: "long" })}'s`}>
+            <Figure pieces={last.pieces} long={long} />
+          </Feel>
+        )}
         {reward ? (
           <Dressed>
             <Swatches pieces={chosen} />
@@ -170,7 +181,6 @@ export default async function Today() {
               <Progress {...reward} />
             </div>
             <Look title="You're wearing" garments={chosen} long={long} real={worn} actions={<ActionButton className="button quiet" action={clearOutfit.bind(null, day)}>Choose something else</ActionButton>}>
-              {tips(chosen)}
             </Look>
             <Diary today={chosen} days={past} long={long} />
           </Dressed>

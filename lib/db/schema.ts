@@ -1,8 +1,8 @@
 import { boolean, date, index, integer, jsonb, pgTable, primaryKey, real, text, timestamp, uniqueIndex } from "drizzle-orm/pg-core";
 import type { GoogleApp } from "../composio";
 import type { Quota } from "../quota";
-import type { AgeRange, SpendKey, StyleKey } from "../person";
-import type { Reason } from "../stylist/learn";
+import type { AgeRange, SpendKey, StyleKey, Answerable, Guessable } from "../person";
+import type { Felt, Reason } from "../stylist/learn";
 import type { OccasionKey } from "../stylist/occasion";
 import type { Color, Kind, Pattern } from "../wardrobe";
 
@@ -90,13 +90,19 @@ export const profile = pgTable("profile", {
   timezone: text().notNull().default("UTC"),
   units: text().$type<"C" | "F">().notNull().default("F"),
   workFormality: integer("work_formality").notNull().default(3),
-  // Which department's clothes this person wears. Asked, never guessed.
+  // Which department's clothes this person wears.
   shopFor: text("shop_for").$type<"men" | "women" | "all">().notNull().default("all"),
   ageRange: text("age_range").$type<AgeRange>(),
   runs: text().$type<"cold" | "average" | "hot">().notNull().default("average"),
   style: text().$type<StyleKey>(),
   /** What they usually spend. Until they say, a default is used. */
   spend: text().$type<SpendKey>(),
+  /** Which answers they gave themselves. */
+  told: jsonb().$type<Answerable[]>().notNull().default([]),
+  /** Which were worked out from their clothes instead, and what showed it. */
+  guessed: jsonb().$type<Partial<Record<Guessable, string>>>().notNull().default({}),
+  /** How many clothes the last guess was based on. */
+  guessedFrom: integer("guessed_from"),
   /** Two-letter country, so shops that don't deliver there are left out. */
   country: text(),
   /** No longer read. Kept so that the version of the site being replaced still works during a deploy. */
@@ -146,6 +152,8 @@ export const wear = pgTable("wear", {
   userId: userId(),
   day: date().notNull(),
   garmentIds: jsonb("garment_ids").$type<string[]>().notNull(),
+  /** How it was to wear, asked the next time the owner opens Today. */
+  felt: text().$type<Felt>(),
 }, (t) => [uniqueIndex("wear_user_day_idx").on(t.userId, t.day)]);
 
 /** Outfits someone turned down, and why. The stylist learns from these. */

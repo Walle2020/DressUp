@@ -22,6 +22,13 @@ export default async function Edit({ params }: { params: Promise<{ id: string }>
           {garment.seen > 0 && ` Spotted in ${garment.seen} of your photos.`}
         </p>
         <GarmentFields garment={garment} />
+        {garment.imageUrl?.startsWith("/api/picture/") && (
+          <details className="source">
+            <summary>See the photo it came from</summary>
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src={garment.imageUrl} alt={`Where ${garment.name} was spotted`} loading="lazy" />
+          </details>
+        )}
         <p><ActionButton className="button quiet" action={removeGarment.bind(null, id)} confirm={`Remove ${garment.name} from your wardrobe?`}>Remove from wardrobe</ActionButton></p>
       </div>
     </div>

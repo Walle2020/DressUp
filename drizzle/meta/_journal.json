@@ -71,6 +71,20 @@
       "when": 1798594431964,
       "tag": "0009_print_colors",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1798645612028,
+      "tag": "0010_how_it_felt",
+      "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1798646021309,
+      "tag": "0011_best_guesses",
+      "breakpoints": true
     }
   ]
 }

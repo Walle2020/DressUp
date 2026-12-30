@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { useCallback, useEffect, useRef, useSyncExternalStore, type ReactNode } from "react";
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { GoogleButton } from "@/components/client";
 import type { ImportResult } from "@/lib/mail";
 
@@ -161,8 +161,11 @@ export function MailStep({ checked, starting, composio }: { checked: string | nu
   );
 }
 
-/** Holds the second step back until the first is finished, unless there is no first step to wait for. */
+/** Holds the second step back until the first is finished, unless there is no first step to wait for.
+ * Once open it stays open: a check starting later must not take the button away while someone is choosing photos. */
 export function AfterMail({ waiting, children }: { waiting: boolean; children: ReactNode }) {
   const { progress, result } = useMail();
-  return progress || (waiting && !result) ? <p className="soft">Next, once your emails are read.</p> : children;
+  const [open, setOpen] = useState(!waiting && !progress);
+  if (!open && !progress && (!waiting || result)) setOpen(true);
+  return !open ? <p className="soft">Next, once your emails are read.</p> : children;
 }

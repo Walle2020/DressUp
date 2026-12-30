@@ -1,0 +1,1 @@
+ALTER TABLE "wear" ADD COLUMN "felt" text;

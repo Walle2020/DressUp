@@ -1,4 +1,5 @@
 import { COLORS, KINDS, slotOf, type Color, type Kind, type Pattern, type Piece } from "@/lib/wardrobe";
+import { daysBetween } from "@/lib/dates";
 import type { AgeRange, StyleKey } from "@/lib/person";
 import { GOOD_ENOUGH, KEEP_FEW, rankOutfits, type DayContext } from "./engine";
 
@@ -90,8 +91,8 @@ export function taste(staple: Pick<Staple, "suits">, { style, ageRange }: Pick<S
   return staple.suits.some((s) => lean.includes(s)) ? 1.1 : 1;
 }
 
-/** Tries each staple against the wardrobe and keeps the ones that improve real days. */
-export function findGaps(wardrobe: Piece[], shopper: Shopper, limit = 5): Gap[] {
+/** Tries each staple against the wardrobe and keeps the ones that improve real days, the most useful first. */
+function rankGaps(wardrobe: Piece[], shopper: Shopper): Gap[] {
   const { workFormality, shopFor, style } = shopper;
   const days = scenarios(workFormality).map((s) => ({
     ...s,
@@ -99,7 +100,7 @@ export function findGaps(wardrobe: Piece[], shopper: Shopper, limit = 5): Gap[] 
   }));
   const owned = new Set(wardrobe.map((p) => `${p.kind}|${COLORS[p.color].family ?? p.color}`));
 
-  const scored = STAPLES.filter((s) => shopFor === "all" || s.for === "all" || s.for === shopFor)
+  return STAPLES.filter((s) => shopFor === "all" || s.for === "all" || s.for === shopFor)
     .filter((s) => !owned.has(`${s.kind}|${COLORS[s.color].family ?? s.color}`))
     .map((s) => {
       const piece: Piece = {
@@ -137,15 +138,30 @@ export function findGaps(wardrobe: Piece[], shopper: Shopper, limit = 5): Gap[] 
       };
     })
     .filter((s) => s.gain > 0 && s.gap.newOutfits > 0)
-    .sort((a, b) => b.gain - a.gain);
-
-  // One suggestion per kind, so the list is not five versions of the same coat.
-  const kinds = new Set<Kind>();
-  return scored
-    .filter(({ gap }) => !kinds.has(gap.kind) && kinds.add(gap.kind))
-    .slice(0, limit)
+    .sort((a, b) => b.gain - a.gain)
     .map((s) => s.gap);
 }
+
+/** The most useful additions, one per kind, so the list is not five versions of the same coat. */
+export function findGaps(wardrobe: Piece[], shopper: Shopper, limit = 5): Gap[] {
+  const kinds = new Set<Kind>();
+  return rankGaps(wardrobe, shopper).filter((g) => !kinds.has(g.kind) && kinds.add(g.kind)).slice(0, limit);
+}
+
+/**
+ * A different few each day. Everything useful is dealt out over up to a week, best first,
+ * so every day gets one of the strongest and nothing comes back the day after.
+ */
+export function dealGaps<T extends { kind: Kind }>(ranked: T[], day: string, each = 3): T[] {
+  const days: T[][] = Array.from({ length: Math.min(7, Math.max(1, Math.floor(ranked.length / each))) }, () => []);
+  for (const gap of ranked) {
+    const free = days.filter((d) => d.length < each && !d.some((g) => g.kind === gap.kind)).sort((a, b) => a.length - b.length);
+    free[0]?.push(gap);
+  }
+  const some = days.filter((d) => d.length);
+  return some[daysBetween("2026-01-01", day) % some.length] ?? [];
+}
+export const gapsOn = (day: string, wardrobe: Piece[], shopper: Shopper) => dealGaps(rankGaps(wardrobe, shopper), day);
 
 /** Plain search pages, for when live products are unavailable. */
 export function shopLinks(name: string, shopFor: "men" | "women" | "all") {

@@ -74,11 +74,13 @@ export function PhotoImport({ disabled, account }: { disabled: boolean; account:
   const run = useRun();
   const router = useRouter();
   useEffect(() => { if (run.found) router.refresh(); }, [run.found, router]);
-  const { working, total, done, found, again, repeats, before, unread, asks, finds, error } = run;
+  const { working, total, done, found, again, repeats, before, unread, older, asks, finds, error } = run;
+  const [handing, setHanding] = useState(false);
   const notes = [
     repeats > 0 && `Skipped ${count(repeats, "repeat")}.`,
     before > 0 && `${before === total ? "All of them were" : `${before} ${before === 1 ? "was" : "were"}`} already read on an earlier visit.`,
-    unread > 0 && `${unread} could not be read. If ${unread === 1 ? "it ends" : "they end"} in .heic, export ${unread === 1 ? "it" : "them"} as JPEG first, or open DressUp in Safari.`,
+    unread > 0 && `${unread} could not be opened or read.`,
+    older > 0 && `Read the newest ${total} and left out ${older} older ${older === 1 ? "one" : "ones"}.`,
   ].filter(Boolean).join(" ");
   const { over, empty } = useDrop(!disabled && !working, (files) => photoRun.start(files, account));
   return (
@@ -92,8 +94,9 @@ export function PhotoImport({ disabled, account }: { disabled: boolean; account:
         </p>
       )}
       {finds.length > 0 && <div className="finds">{finds.map((c, i) => <img key={i} src={c} alt="" />)}</div>}
+      {handing && !working && <p role="status">Waiting for your photos. After you tap Add, a phone can take a minute to hand over a lot of them, so keep this page open.</p>}
       {error && <p className="error" role="alert">{error}</p>}
-      {empty && !working && <p className="error" role="alert">There were no photos in that. DressUp reads JPEG, PNG and WebP pictures.</p>}
+      {empty && !working && <p className="error" role="alert">There were no photos in that. DressUp reads JPEG, PNG, WebP and HEIC pictures.</p>}
       {asks[0] && <WhoIsYou key={asks[0].id} ask={asks[0]} left={asks.length} />}
       <div className="row">
         {working ? <button type="button" className="button quiet" onClick={() => photoRun.stop()}>Stop</button> : (
@@ -101,8 +104,16 @@ export function PhotoImport({ disabled, account }: { disabled: boolean; account:
             <label className={`button file ${total ? "quiet" : ""}`}>
               {total ? "Choose more photos" : "Choose photos"}
               <input
-                type="file" accept="image/jpeg,image/png,image/webp" multiple disabled={disabled}
-                onChange={(e) => { const files = [...(e.target.files ?? [])]; e.target.value = ""; photoRun.start(files, account); }}
+                ref={(el) => {
+                  if (!el) return;
+                  const closed = () => setHanding(false);
+                  el.addEventListener("cancel", closed);
+                  return () => el.removeEventListener("cancel", closed);
+                }}
+                type="file" accept="image/*" multiple disabled={disabled}
+                // Emptied before choosing, not after: a phone may drop the photos once the box is empty.
+                onClick={(e) => { e.currentTarget.value = ""; setHanding(true); }}
+                onChange={(e) => { setHanding(false); void photoRun.start([...(e.target.files ?? [])], account); }}
               />
             </label>
             <span className="droptext">{over ? "Let go to add them" : "or drop photos or a folder here"}</span>

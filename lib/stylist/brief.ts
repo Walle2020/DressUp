@@ -36,14 +36,32 @@ export function headline(weather: DayWeather | undefined, occasion: Occasion): s
   return event ? `${feel}, with ${event}` : `${feel}, for ${plan}`;
 }
 
-/** Things worth taking that are not part of the outfit. Most useful first. */
-export function takeAlong(weather: DayWeather | undefined, occasion: Occasion, pieces: Piece[]): string[] {
-  const tips: string[] = [];
+export type Wearable = "hat" | "gloves" | "umbrella" | "sunglasses" | "bag";
+
+/** What to take today, said the way a friend would, and what the mascot wears to show it. Null when there is no forecast to go by. */
+export function tipFor(weather: DayWeather | undefined, occasion: Occasion, pieces: Piece[] = []): { text: string; wears: Wearable[] } | null {
+  const take: string[] = [];
+  const wears: Wearable[] = [];
+  let lead = "";
+  const add = (opening: string, thing: string, ...worn: Wearable[]) => { lead ||= opening; take.push(thing); wears.push(...worn); };
   if (weather) {
-    if (weather.rainChance >= 45 && !weather.snow && !pieces.some((p) => p.waterproof && ["raincoat", "coat", "jacket"].includes(p.kind))) tips.push("an umbrella");
-    if (weather.dressForC <= 3) tips.push("a hat", "gloves");
-    if (weather.uv >= 6) tips.push("sunglasses and sunscreen");
+    if (weather.dressForC <= 3) {
+      add(weather.snow ? "Snow today." : "Brr, it's cold out there.", "a hat", "hat");
+      add("", "gloves", "gloves");
+    }
+    const shell = pieces.some((p) => p.waterproof && ["raincoat", "coat", "jacket"].includes(p.kind));
+    if (weather.rainChance >= 45 && !weather.snow && !shell) {
+      // An umbrella is no use in a gale.
+      if (weather.windKmh >= 40) add("Wet and windy.", "something with a hood");
+      else add("Rain is on its way.", "an umbrella", "umbrella");
+    }
+    if (weather.uv >= 6) add("Strong sun today.", "sunglasses and sunscreen", "sunglasses");
   }
-  if (occasion.pack) tips.push(`kit for ${named(occasion.pack, 40)}`);
-  return tips.slice(0, 4);
+  if (occasion.pack) add("One thing before you go.", `your kit for ${named(occasion.pack, 40)}`, "bag");
+  // The bag would cover what it wears on its back, and one prop too many hides the animal.
+  if (take.length) return { text: `${lead} Take ${new Intl.ListFormat("en").format(take)}.`, wears: wears.filter((w) => w !== "bag" || wears.length === 1) };
+  if (!weather) return null;
+  if (weather.highC - weather.lowC >= 11) return { text: "It starts cool and warms up. Wear a layer you can take off.", wears };
+  if (weather.windKmh >= 40) return { text: "Hold on to your hat, it's windy today.", wears: ["hat"] };
+  return { text: "No umbrella, no gloves. Just pick an outfit and go.", wears };
 }

@@ -6,7 +6,7 @@ const product = (title: string, shop: string, over: object = {}) => ({
   id: title, title, rating: { value: 4.6, count: 40 }, media: [{ type: "image", url: "https://cdn.shopify.com/a.jpg?v=1" }],
   variants: [{ id: title, url: `https://shop.example/p?variant=1&_gsid=abc`, price: { amount: 5999, currency: "USD" }, seller: { name: shop }, ...over }],
 });
-const all = { kind: "sweater" as const, sale: false, limit: 4 };
+const all = { kind: "sweater" as const, sale: false, limit: 4, shopFor: "all" as const };
 
 describe("products", () => {
   it("keeps one per shop, in the buyer's currency, for adults", () => {
@@ -23,6 +23,14 @@ describe("products", () => {
     expect(names("raincoat", "Chelsea ankle rain boots", "Waterproof motorcycle jacket", "High Visibility Rain Coat", "Men's Rain Jacket", "Beige trench coat")).toEqual(["Men's Rain Jacket", "Beige trench coat"]);
     expect(names("shirt", "White T-shirt", "Grey sweatshirt", "White Oxford", "Linen shirt")).toEqual(["White Oxford", "Linen shirt"]);
     expect(names("shoes", "Loafer clogs", "Penny loafer", "Leather sneaker")).toEqual(["Loafer clogs", "Penny loafer"]);
+  });
+  it("leaves out what is labelled for the other department, wherever the label is", () => {
+    const boot = (title: string, alt: string, handle = "") => ({ ...product(title, title), handle, media: [{ type: "image", url: "https://cdn.shopify.com/a.jpg", alt_text: alt }] });
+    const found = [boot("AMIAS boot", "Square-Toe Knee-High Women's Boot"), boot("Layna boot", "Block-Heel Knee-High Boots"), boot("Field boot", "Field boot", "mens-field-boot"), boot("Trail boot", "Men’s and Women’s trail boot"), boot("Plain boot", "Plain boot")];
+    const names = (shopFor: "men" | "women" | "all") => pickProducts(found, "US", { ...all, limit: 9, kind: "boots", shopFor }).map((p) => p.title);
+    expect(names("men")).toEqual(["Field boot", "Trail boot", "Plain boot"]);
+    expect(names("women")).toEqual(["AMIAS boot", "Layna boot", "Trail boot", "Plain boot"]);
+    expect(names("all")).toHaveLength(5);
   });
   it("leaves the link untouched, because commission depends on it", () => {
     expect(pickProducts([product("Knit", "A")], "US", all)[0]).toMatchObject({ url: "https://shop.example/p?variant=1&_gsid=abc", price: "$59.99", was: null, promoted: false });

@@ -47,11 +47,11 @@ export default async function Add({ searchParams }: { searchParams: Promise<{ go
           <h2>Photos of you</h2>
           {!ai ? <p className="soft">{guest ? "Next, once you have signed in." : "Reading photos is not available for this account."}</p> : (
             <AfterMail waiting={starting}>
-              <p>These catch what your emails miss, such as anything bought in a shop. Choose up to 400, about a year.</p>
+              <p>These catch what your emails miss, such as anything bought in a shop. Choose your latest photos of yourself. DressUp reads the newest 100.</p>
               <PhotoImport disabled={false} account={user.id} />
               <details>
                 <summary>How to choose photos</summary>
-                <p>Pick ones you are in. On an iPhone, search for your own name when the photos open, then slide across the pictures to select many. In group photos you&apos;ll be asked to point yourself out.</p>
+                <p>On an iPhone, tap the search box when your photos open and choose yourself, or type your name. Then slide a finger across the pictures to select many, and tap Add. In group photos you&apos;ll be asked to point yourself out.</p>
                 <p>An AI service reads the photos. DressUp doesn&apos;t recognise faces, and keeps only a small crop of each garment.</p>
               </details>
             </AfterMail>
