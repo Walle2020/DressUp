@@ -1,6 +1,5 @@
 import { slotOf, type Piece } from "@/lib/wardrobe";
 import { daysBetween } from "@/lib/dates";
-import type { Reason } from "./learn";
 
 export interface Diary { day: string; garmentIds: string[] }
 export interface Payoff {
@@ -43,16 +42,4 @@ export function payoff(chosen: Piece[], wardrobe: (Piece & { everyday?: boolean 
   if (pair.length === 2 && !times) return { ...sum, fact: `A new pairing: ${list(pair.map((p) => inSentence(p.name)))}` };
   if (times > 1) return { ...sum, fact: `Worn ${times + 1} times now. This one's a favorite` };
   return { ...sum, fact: "Good enough to wear twice" };
-}
-
-/** What a rejection changes, in the words of the person who gave it. */
-export function lesson(reason: Reason, item?: string): string {
-  switch (reason) {
-    case "dressy": return "Noted, too dressy. Days like this will lean more casual.";
-    case "casual": return "Noted, too casual. Days like this will lean smarter.";
-    case "warm": return "Noted, too warm. Your outfits will lean lighter.";
-    case "cold": return "Noted, too cold. Your outfits will lean warmer.";
-    case "clash": return "Noted. You'll see those pieces together less often.";
-    case "item": return item ? `Noted. You'll see your ${inSentence(item)} less often.` : "Noted. You'll see that piece less often.";
-  }
 }

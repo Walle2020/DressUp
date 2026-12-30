@@ -14,12 +14,18 @@ export interface Owned {
   source: string;
   returnedOn: string | null;
   apart: string[];
+  createdAt: Date;
 }
 
 export interface Doubt<T> { piece: T; candidates: T[] }
 
 /** How much each source knows. A receipt has the brand and date, a ticked basic only a type and color, a photo not even whose it is. */
 const knows = (g: Owned) => ({ gmail: 2, receipt: 2, manual: 1, photo: 0 })[g.source] ?? -1;
+
+/** Photos read together were told apart by the reader. Longer apart than this, they come from another visit. */
+const ANOTHER_VISIT = 30 * 60_000;
+/** Both show the real thing, so they should agree on type and color. */
+const laterPhoto = (piece: Owned, g: Owned) => piece.kind === g.kind && piece.color === g.color && piece.source === "photo" && g.source === "photo" && piece.createdAt.getTime() - g.createdAt.getTime() > ANOTHER_VISIT;
 
 /** Shades a lamp or a shop's own wording often swaps. */
 const COLOR_MIXUPS: Color[][] = [["black", "navy"], ["black", "grey"], ["navy", "blue"], ["blue", "denim"], ["denim", "light blue"], ["blue", "light blue"], ["white", "cream"], ["cream", "beige"], ["beige", "brown"], ["olive", "green"], ["olive", "brown"], ["burgundy", "red"]];
@@ -43,13 +49,17 @@ function likeness(a: Owned, b: Owned): number {
   return (kind && color ? 2 : 1) + [...p].filter((w) => q.has(w)).length / Math.max(p.size, q.size, 1);
 }
 
+/** Questions about clothes still waiting to be confirmed. */
+export const waitingDoubles = <T extends Owned & { status: string }>(garments: T[]) =>
+  doubles(garments).filter((d) => [d.piece, ...d.candidates].some((g) => g.status === "review"));
+
 /** Each piece that may be one of the others, with the likeliest first. */
 export function doubles<T extends Owned>(garments: T[], most = 6): Doubt<T>[] {
   const real = garments.filter((g) => knows(g) >= 0 && !g.returnedOn);
   return real
     .map((piece) => {
       const alike = real
-        .filter((g) => knows(g) > knows(piece) && !piece.apart.includes(g.id) && !g.apart.includes(piece.id))
+        .filter((g) => (knows(g) > knows(piece) || laterPhoto(piece, g)) && !piece.apart.includes(g.id) && !g.apart.includes(piece.id))
         .map((g) => ({ g, fit: likeness(piece, g) }))
         .filter((m) => m.fit > 0)
         .sort((a, b) => b.fit - a.fit);

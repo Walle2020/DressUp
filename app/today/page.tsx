@@ -1,9 +1,9 @@
 import Link from "next/link";
-import { clearOutfit, turnDown } from "../actions";
+import { clearOutfit } from "../actions";
 import { after } from "next/server";
-import { ActionButton, CityForm, NotForMe, TimezoneSync } from "@/components/client";
+import { ActionButton, CityForm, TimezoneSync } from "@/components/client";
 import { Diary, Progress, Swatches } from "@/components/diary";
-import { Dressed, WearButton } from "@/components/dressed";
+import { Dressed, PickOutfit } from "@/components/dressed";
 import { Feel } from "@/components/feel";
 import { Figure } from "@/components/figure";
 import { Cutouts } from "@/components/cutouts";
@@ -27,7 +27,7 @@ import { RUNS_SHIFT } from "@/lib/person";
 import { headline, planOf, skyOf, tipFor } from "@/lib/stylist/brief";
 import { choose, type Chosen } from "@/lib/stylist/choose";
 import { learn } from "@/lib/stylist/learn";
-import { inSentence, lesson, oneOf, payoff } from "@/lib/stylist/payoff";
+import { inSentence, oneOf, payoff } from "@/lib/stylist/payoff";
 import { occasionFor, type CalendarEvent } from "@/lib/stylist/occasion";
 import { getForecast } from "@/lib/stylist/weather";
 import { getToKnow } from "@/lib/profile-guess";
@@ -96,7 +96,6 @@ export default async function Today() {
   const reward = chosen.length > 0 && payoff(chosen, owned, diary, day);
   // Asked while it is still fresh. After a few days nobody remembers.
   const last = past[0] && daysBetween(past[0].day, day) <= 4 ? past[0] : null;
-  const [turned] = verdicts.filter((v) => v.day === day).sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime());
   const tip = tipFor(weather, occasion, chosen);
 
   const long = profile.shopFor === "women";
@@ -143,14 +142,11 @@ export default async function Today() {
     return (
       <>
         {barefoot && <p className="note">{pairs.length ? "Your only shoes here are sandals, and it is no day for them." : "You have no everyday shoes saved, so these outfits have none."} <Link href="/wardrobe/basics">Tick a pair you own</Link></p>}
+        <p className="note">{options.length > 1 ? "Tap the one you'll wear." : "Tap it if you'll wear it."}</p>
         <div className="looks">
           {options.map((o, i) => (
-            <Look key={o.pieces.map((p) => p.id).join()} title={i ? "Or something different" : "Best for today"} garments={outfits[i]} long={long} real={real[i]} actions={
-              <>
-                <WearButton day={day} ids={o.pieces.map((p) => p.id)} />
-                <NotForMe pieces={o.pieces.map(({ id, name }) => ({ id, name }))} action={turnDown.bind(null, day, occasion.key, o.pieces.map((p) => p.id))} />
-              </>
-            }>
+            <Look key={o.pieces.map((p) => p.id).join()} title={i ? "Or something different" : "Best for today"} garments={outfits[i]} long={long} real={real[i]}
+              pick={<PickOutfit day={day} ids={o.pieces.map((p) => p.id)} label={o.pieces.map((p) => p.name).join(", ")} />}>
               <ul className="reasons">
                 {o.score < GOOD_ENOUGH && <li>A compromise: your wardrobe has no strong match for today. <Link href="/shop">See what would help</Link></li>}
                 {[...(o.why ? [o.why] : []), ...explain(o, ctx, history, Boolean(weather))].slice(0, 2).map((r) => <li key={r}>{r}</li>)}
@@ -185,7 +181,7 @@ export default async function Today() {
               : profile.city ? { says: "I can't see the weather today, so take a look outside for me.", sky: "mild" }
               : { says: "I'm Hue. Tell me your city and I'll watch the weather for you.", sky: "mild" },
             ...rotate(aboutClothes(owned, diary, day, turn), turn),
-            { says: "Tell me what you wear and what you don't. That's how I learn your taste.", sky: "warm" },
+            { says: "Tap what you wear, then tell me how it felt. That's how I learn your taste.", sky: "warm" },
           ]} />
         </section>
 
@@ -202,7 +198,7 @@ export default async function Today() {
               <Progress {...reward} />
               <ShareOutfit><Mascot sky={skyOf(weather)} wears={tip?.wears} /></ShareOutfit>
             </div>
-            <Look title="You're wearing" garments={chosen} long={long} real={worn} actions={<ActionButton className="button quiet" action={clearOutfit.bind(null, day)}>Choose something else</ActionButton>}>
+            <Look title="You're wearing" garments={chosen} long={long} real={worn} picked actions={<ActionButton className="button quiet" action={clearOutfit.bind(null, day)}>Choose something else</ActionButton>}>
             </Look>
             {extra && (
               <section className="extra" aria-labelledby="extra">
@@ -217,7 +213,6 @@ export default async function Today() {
           </Dressed>
         ) : (
           <>
-            {turned && <p className="note" role="status">{lesson(turned.reason, byId.get(turned.garmentId ?? "")?.name)}</p>}
             <Suspense fallback={<div className="looks choosing" role="status"><Working job="outfits" seed={Math.random()} /><p>Choosing from your {owned.length} pieces</p><div /><div /></div>}>
               <Options />
             </Suspense>

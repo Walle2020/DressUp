@@ -34,7 +34,7 @@ export function Diary({ today, days, long }: { today?: Garment[]; days: { day: s
   return (
     <section className="diary" aria-labelledby="diary">
       <h2 id="diary">Your diary</h2>
-      {!today && <p>{days.length ? "Today is still open." : "Tap Wear this and today's outfit goes here. Before long you'll see what you really wear, and what you never do."}</p>}
+      {!today && <p>{days.length ? "Today is still open." : "Tap an outfit and it goes here. Before long you'll see what you really wear, and what you never do."}</p>}
       <ol>
         <li className={today ? "now" : "open"}>{today ? <Figure pieces={today} long={long} /> : <span />}<small>Today</small></li>
         {days.map((d) => <li key={d.day}><Figure pieces={d.pieces} long={long} /><small>{format(d.day, { weekday: "short", day: "numeric", month: "short" })}{d.felt === "great" && <em>Felt great</em>}</small></li>)}

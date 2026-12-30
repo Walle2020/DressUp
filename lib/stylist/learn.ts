@@ -2,15 +2,8 @@ import { slotOf, type Kind } from "@/lib/wardrobe";
 import type { DayContext } from "./engine";
 import type { OccasionKey } from "./occasion";
 
-export const REASONS = {
-  dressy: "Too dressy",
-  casual: "Too casual",
-  warm: "Too warm",
-  cold: "Too cold",
-  clash: "These don't go together",
-} as const;
-export type Reason = keyof typeof REASONS | "item";
-export const isReason = (v: unknown): v is Reason => v === "item" || (typeof v === "string" && Object.hasOwn(REASONS, v));
+/** Why an outfit was turned down, when Today still asked. "clash" is about the pieces together, "item" about one of them. */
+export type Reason = "dressy" | "casual" | "warm" | "cold" | "clash" | "item";
 
 export const FELT = { great: "Great", fine: "Fine", off: "Not right" } as const;
 export type Felt = keyof typeof FELT;

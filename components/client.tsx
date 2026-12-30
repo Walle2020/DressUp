@@ -13,7 +13,6 @@ import type { GoogleApp } from "@/lib/composio";
 import { Working } from "@/components/working";
 import { GOOGLE_SCOPES } from "@/lib/google-scopes";
 import type { ImportResult } from "@/lib/mail";
-import { REASONS } from "@/lib/stylist/learn";
 
 /** A button that runs a server action and shows that it is working. */
 export function ActionButton({ action, children, className = "button", confirm }: {
@@ -27,24 +26,6 @@ export function ActionButton({ action, children, className = "button", confirm }
     >
       {children}
     </button>
-  );
-}
-
-/** Asks why an outfit is wrong. The answer changes what is offered straight away. */
-export function NotForMe({ pieces, action }: { pieces: { id: string; name: string }[]; action: (reason: string, garmentId?: string) => Promise<void> }) {
-  const [open, setOpen] = useState(false);
-  const [pending, start] = useTransition();
-  const send = (reason: string, id?: string) => start(async () => { await action(reason, id); setOpen(false); });
-  return (
-    <>
-      <button type="button" className="button quiet" aria-expanded={open} onClick={() => setOpen(!open)}>Not for me</button>
-      {open && (
-        <div className="why" role="group" aria-label="What is wrong with it?">
-          {Object.entries(REASONS).map(([key, label]) => <button key={key} type="button" disabled={pending} onClick={() => send(key)}>{label}</button>)}
-          {pieces.map((p) => <button key={p.id} type="button" disabled={pending} onClick={() => send("item", p.id)}>Not the {p.name[0].toLowerCase() + p.name.slice(1)}</button>)}
-        </div>
-      )}
-    </>
   );
 }
 

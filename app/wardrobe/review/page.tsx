@@ -8,7 +8,7 @@ import { requireUser } from "@/lib/auth";
 import { getGarments, uncut } from "@/lib/data";
 import { bucketsOf } from "@/lib/buckets";
 import { format } from "@/lib/dates";
-import { doubles } from "@/lib/doubles";
+import { waitingDoubles } from "@/lib/doubles";
 import { Hue } from "@/components/hue";
 import { spoken } from "@/lib/stylist/remarks";
 import { COLORS } from "@/lib/wardrobe";
@@ -18,7 +18,7 @@ export default async function Review() {
   const all = await getGarments(user.id);
   const waiting = all.filter((g) => g.status === "review");
   if (!waiting.length) redirect("/wardrobe");
-  const doubts = doubles(all).filter((d) => d.piece.status === "review" || d.candidates.some((c) => c.status === "review"));
+  const doubts = waitingDoubles(all);
   const back = waiting.filter((g) => g.returnedOn);
   const returns = back.length;
   const groups = [...(returns ? [{ key: "back", title: "Probably sent back", items: back }] : []), ...bucketsOf(waiting.filter((g) => !g.returnedOn), "type")];

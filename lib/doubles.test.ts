@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { doubles, swap, type Owned } from "./doubles";
 
-const g = (id: string, over: Partial<Owned> = {}): Owned => ({ id, name: "Navy sweater", brand: null, kind: "sweater", color: "navy", pattern: "plain", source: "photo", returnedOn: null, apart: [], ...over });
+const g = (id: string, over: Partial<Owned> = {}): Owned => ({ id, name: "Navy sweater", brand: null, kind: "sweater", color: "navy", pattern: "plain", source: "photo", returnedOn: null, apart: [], createdAt: new Date("2026-12-01T10:00:00Z"), ...over });
 const mail = (id: string, over: Partial<Owned> = {}) => g(id, { name: "Navy merino crewneck", brand: "Acme", source: "gmail", ...over });
 const asked = (list: Owned[]) => doubles(list).map((d) => [d.piece.id, d.candidates.map((c) => c.id)]);
 
@@ -21,7 +21,12 @@ describe("possible doubles", () => {
     for (const other of [{ pattern: "striped" as const }, { color: "red" as const }, { returnedOn: "2026-01-02" }]) expect(asked([mail("m", other), g("p")])).toHaveLength(0);
     expect(asked([mail("m"), g("p", { brand: "Zenith" })])).toHaveLength(0);
   });
-  it("leaves two orders alone, and two photos: whoever read those told them apart", () => {
+  it("asks about photos from another day, unless type or color differ", () => {
+    const later = { createdAt: new Date("2026-12-09T10:00:00Z") };
+    expect(asked([g("old"), g("new", later)])).toEqual([["new", ["old"]]]);
+    expect(asked([g("old"), g("new", { ...later, color: "black" })])).toHaveLength(0);
+  });
+  it("leaves two orders alone, and photos read together: whoever read those told them apart", () => {
     expect(asked([mail("a"), mail("b")])).toHaveLength(0);
     expect(asked([g("a"), g("b")])).toHaveLength(0);
   });

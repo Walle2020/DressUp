@@ -1,6 +1,6 @@
 "use client";
 
-import { useLayoutEffect, useRef, useTransition, type ReactNode } from "react";
+import { useLayoutEffect, useRef, useState, useTransition, type ReactNode } from "react";
 import { chooseOutfit } from "@/app/actions";
 
 // Set by the tap, so that the moment plays once and not on every visit.
@@ -12,9 +12,22 @@ export async function wearToday(day: string, ids: string[]) {
   await chooseOutfit(day, ids);
 }
 
-export function WearButton({ day, ids }: { day: string; ids: string[] }) {
+/** Lies over the whole box of an outfit, so a tap anywhere on it chooses the outfit. The box lights up at once, before it is saved. */
+export function PickOutfit({ day, ids, label }: { day: string; ids: string[]; label: string }) {
   const [saving, save] = useTransition();
-  return <button type="button" className="button" disabled={saving} aria-busy={saving} onClick={() => save(() => wearToday(day, ids))}>Wear this</button>;
+  const [failed, setFailed] = useState(false);
+  const pick = () => save(async () => {
+    setFailed(false);
+    // Long enough to see which one was picked before the page moves on.
+    await new Promise((next) => setTimeout(next, 450));
+    await wearToday(day, ids).catch(() => { tapped = false; setFailed(true); });
+  });
+  return (
+    <>
+      <button type="button" className="choose" aria-pressed={saving} aria-label={`Wear this: ${label}`} onClick={() => { if (!saving) pick(); }} />
+      {failed && <p className="error" role="alert">That did not save. Tap it again.</p>}
+    </>
+  );
 }
 
 /** What the tap was for. Moves into view and plays once, straight after choosing. */

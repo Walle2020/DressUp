@@ -22,8 +22,7 @@ import { OVER, useQuota } from "@/lib/quota";
 import { isAgeRange, isSpend, isStyle, told } from "@/lib/person";
 import { SAMPLE } from "@/lib/sample";
 import { STAPLES } from "@/lib/stylist/gaps";
-import { isFelt, isReason } from "@/lib/stylist/learn";
-import { isOccasion } from "@/lib/stylist/occasion";
+import { isFelt } from "@/lib/stylist/learn";
 import { findPlace } from "@/lib/stylist/weather";
 import { isSportShoe } from "@/lib/stylist/sense";
 import { COLORS, isColor, isKind, isPattern, KINDS, slotOf, type Slot } from "@/lib/wardrobe";
@@ -359,17 +358,6 @@ export async function rateOutfit(day: string, felt: string) {
   const user = await requireUser();
   if (!isDay(day) || !isFelt(felt)) return;
   await (await getDb()).update(wear).set({ felt }).where(and(eq(wear.userId, user.id), eq(wear.day, day)));
-  refresh();
-}
-
-/** Records why an outfit was turned down, so the next ones are better. */
-export async function turnDown(day: string, occasion: string, garmentIds: string[], reason: string, garmentId?: string) {
-  const user = await requireUser();
-  if (!isDay(day) || !isOccasion(occasion) || !isReason(reason) || !Array.isArray(garmentIds) || !garmentIds.length) return;
-  await (await getDb()).insert(verdict).values({
-    id: randomUUID(), userId: user.id, day, occasion, garmentIds: garmentIds.slice(0, 10).map(String), reason,
-    garmentId: reason === "item" ? String(garmentId) : null,
-  });
   refresh();
 }
 
