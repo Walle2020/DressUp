@@ -12,7 +12,7 @@ import { matchShades } from "@/lib/shade";
 import { getGarments, getProfile, getWears, uncut } from "@/lib/data";
 import { today } from "@/lib/dates";
 import { aboutClothes, aboutOutfit, rotate } from "@/lib/stylist/remarks";
-import { ideas } from "@/lib/stylist/ideas";
+import { looks } from "@/lib/stylist/ideas";
 import { weatherFor } from "@/lib/stylist/weather";
 import { turnOf } from "@/lib/turn";
 import { canTryOn } from "@/lib/zones";
@@ -45,12 +45,13 @@ export default async function Wardrobe({ searchParams }: { searchParams: Promise
   const times = new Map<string, number>();
   for (const w of wears) for (const id of w.garmentIds) times.set(id, (times.get(id) ?? 0) + 1);
 
-  // Another outfit each time, all fit for today's weather. What was chosen for today is on Today.
+  // Another outfit for today's weather each time, with something else on top. What was chosen for today is on Today.
   const turn = await turnOf("wardrobe");
-  const outfits = by ? [] : ideas(wearable, await weatherFor(profile));
-  const dressed = outfits[turn % outfits.length]?.pieces.map((p) => p.id) ?? [];
+  const outfits = by ? [] : looks(wearable, await weatherFor(profile));
+  const look = outfits[turn % outfits.length];
+  const dressed = look?.pieces.map((p) => p.id) ?? [];
 
-  const shown = by ? null : aboutOutfit(dressed.flatMap((id) => owned.find((g) => g.id === id) ?? []));
+  const shown = by ? null : aboutOutfit(dressed.flatMap((id) => owned.find((g) => g.id === id) ?? []), look?.over);
   const remarks = owned.length ? [...(shown ? [shown] : []), ...rotate(aboutClothes(owned, wears, day, turn), turn), { says: "Tap any part of the person and I'll fetch what you own for it.", sky: "mild" as const }] : [];
 
   return (

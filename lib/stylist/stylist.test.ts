@@ -4,7 +4,8 @@ import { KINDS, slotOf, type Color, type Kind, type Piece } from "@/lib/wardrobe
 import { headline, tipFor } from "./brief";
 import { explain, GOOD_ENOUGH, likeness, rankOutfits, scoreOutfit, suggest, surprises, targetWarmth, TOO_ALIKE } from "./engine";
 import { findGaps, taste, dealGaps, extrasFor, gapsOn } from "./gaps";
-import { ideas } from "./ideas";
+import { onTop } from "../zones";
+import { ideas, looks } from "./ideas";
 import { oneOf } from "./payoff";
 import { deal } from "../turns";
 import { addDays } from "../dates";
@@ -356,6 +357,30 @@ describe("outfits on the figure", () => {
       expect(likeness(all[0], all[1])).toBeLessThan(0.6);
       for (const o of all) expect(o.pieces.map(slotOf)).toEqual(expect.arrayContaining(["bottom", "shoes"]));
     }
+  });
+  it("never has the same kind of thing on top twice running, whatever the weather", () => {
+    for (const tempC of [-8, 3, 12]) {
+      const all = looks(wardrobe, { tempC, rain: false });
+      const tops = all.map((look) => onTop(look.pieces));
+      expect(all.length).toBeGreaterThanOrEqual(6);
+      tops.forEach((t, i) => expect(t).not.toBe(tops[(i + 1) % tops.length]));
+      expect(tops.filter((t) => t === "outer").length).toBeLessThanOrEqual(all.length / 2);
+      expect(new Set(all.map(key)).size).toBe(all.length);
+    }
+  });
+  it("only takes a coat off an outfit made for the day, and never down to a shirt in the cold", () => {
+    for (const tempC of [-8, 3]) {
+      const day = new Set(ideas(wardrobe, { tempC, rain: false }).map(key));
+      for (const { pieces, over } of looks(wardrobe, { tempC, rain: false })) {
+        expect(day.has(key({ pieces: over ? [...pieces, over] : pieces }))).toBe(true);
+        expect(["outer", "layer"]).toContain(onTop(pieces));
+      }
+    }
+  });
+  it("turns through what there is when only one kind can be on top", () => {
+    const plain = wardrobe.filter((p) => ["top", "bottom", "shoes"].includes(slotOf(p)));
+    expect(looks(plain, { tempC: 3, rain: false }).length).toBeGreaterThan(2);
+    expect(looks([], { tempC: 3, rain: false })).toEqual([]);
   });
   it("still changes for a small wardrobe, and copes with none", () => {
     const few = (["tshirt", "tshirt", "jeans", "sneakers"] as const).map((kind, i) => wardrobe.find((p) => p.kind === kind && (i !== 1 || p !== wardrobe.find((x) => x.kind === kind)))).filter((p) => p !== undefined);

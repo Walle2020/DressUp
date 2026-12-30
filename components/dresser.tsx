@@ -6,7 +6,7 @@ import { useRef, useState, useTransition } from "react";
 import type { Garment } from "@/lib/db/schema";
 import { bucketsOf } from "@/lib/buckets";
 import type { Kind, Slot } from "@/lib/wardrobe";
-import { canTryOn, kindsIn, plural, putOn, ZONE_KEYS, zoneOf, ZONES } from "@/lib/zones";
+import { canTryOn, kindsIn, onTop, plural, putOn, ZONE_KEYS, zoneOf, ZONES } from "@/lib/zones";
 import { wearToday } from "./dressed";
 import { GarmentArt } from "./garment-art";
 import { Stage } from "./stage";
@@ -19,11 +19,12 @@ export function Dresser({ garments, dressed, day, times, longHair }: { garments:
   const zones = ZONE_KEYS.filter((z) => garments.some((g) => zoneOf(g) === z));
   // The address remembers the chosen part, so that coming back from a piece's own page returns to it.
   const asked = useSearchParams().get("zone");
-  const [zone, setZone] = useState<Slot>(zones.find((z) => z === asked) ?? zones.find((z) => z !== "accessory") ?? zones[0]);
+  const worn = ids.flatMap((id) => garments.find((g) => g.id === id) ?? []);
+  // Otherwise it opens on whatever shows on top.
+  const [zone, setZone] = useState<Slot>(zones.find((z) => z === asked) ?? onTop(worn) ?? zones.find((z) => z !== "accessory") ?? zones[0]);
   const [kind, setKind] = useState<Kind>();
   const rack = useRef<HTMLUListElement>(null);
 
-  const worn = ids.flatMap((id) => garments.find((g) => g.id === id) ?? []);
   const here = garments.filter((g) => zoneOf(g) === zone);
   const kinds = kindsIn(here);
   // Side by side by colour, as in a tidy closet.

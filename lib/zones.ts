@@ -24,6 +24,10 @@ export const canTryOn = (p: Piece) => !["accessory", "special"].includes(zoneOf(
 /** What has to come off to see this part. */
 export const offFor = (zone: Slot): Slot[] => (zone === "dress" ? ["outer", "layer"] : LAYERS.slice(0, Math.max(0, LAYERS.indexOf(zone))));
 
+/** What shows on top: the first of these that is worn. */
+const ON_TOP: Slot[] = ["outer", "layer", "dress", "top"];
+export const onTop = (worn: Piece[]) => ON_TOP.find((slot) => worn.some((p) => slotOf(p) === slot));
+
 /** Tapping a layer that is already chosen goes to the one beneath it, and from the last back to the first. */
 export function tapped(slot: Slot, current: Slot, worn: Slot[]): Slot {
   if (slot !== current) return slot;

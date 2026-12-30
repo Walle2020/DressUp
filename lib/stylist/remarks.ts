@@ -47,9 +47,10 @@ export function aboutClothes(owned: Clothes[], diary: Diary[], day: string, turn
   return said;
 }
 
-export function aboutOutfit(outfit: Clothes[]): Remark | null {
+/** `over` is the coat it needs outdoors, when it is shown without. */
+export function aboutOutfit(outfit: Clothes[], over?: Piece): Remark | null {
   const [a, b] = (["dress", "outer", "layer", "top", "bottom"] as const).flatMap((s) => outfit.find((p) => slotOf(p) === s) ?? []);
-  return a && b ? { says: `I tried your ${spoken(a)} with your ${spoken(b)}. What do you think?`, tint: tintOf(a) } : null;
+  return a && b ? { says: `I tried your ${spoken(a)} with your ${spoken(b)}. ${over ? `Outside, your ${spoken(over)} ${isAre(over, "goes", "go")} on top.` : "What do you think?"}`, tint: tintOf(a) } : null;
 }
 
 export function aboutGaps(gaps: Gap[]): Remark[] {

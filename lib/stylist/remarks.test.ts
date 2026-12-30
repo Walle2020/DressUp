@@ -29,6 +29,7 @@ describe("what Hue says", () => {
   it("names the two pieces that show, and needs two", () => {
     expect(aboutOutfit(all)?.says).toContain("your navy merino sweater with your white Oxford shirt");
     expect(aboutOutfit([jeans])).toBeNull();
+    expect(aboutOutfit(all, piece("d", "Camel wool coat", "coat", "beige"))?.says).toMatch(/Outside, your camel wool coat goes on top\.$/);
   });
   it("shortens names nobody would say aloud", () => {
     expect(spoken({ ...sweater, name: "Mongolian Cashmere Relaxed Crewneck Sweater in Heather Navy" })).toBe("navy sweater");

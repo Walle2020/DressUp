@@ -14,7 +14,7 @@ import { canUseAi } from "@/lib/env";
 import { getToKnow } from "@/lib/profile-guess";
 import { earnsCommission, kindsFor, SEARCH_FOR } from "@/lib/shop";
 import { aboutGaps } from "@/lib/stylist/remarks";
-import { ideas } from "@/lib/stylist/ideas";
+import { looks } from "@/lib/stylist/ideas";
 import { gapsOn } from "@/lib/stylist/gaps";
 import { weatherFor } from "@/lib/stylist/weather";
 import { turnOf } from "@/lib/turn";
@@ -59,7 +59,7 @@ export default async function Shop({ searchParams }: { searchParams: Promise<{ w
   const kinds = kindsFor(profile.shopFor);
   const want = kinds.find((k) => k === query.want) ?? null;
   const wearable = owned.filter((g) => g.everyday);
-  const outfits = ideas(wearable, await weatherFor(profile));
+  const outfits = looks(wearable, await weatherFor(profile));
   const dressed = (outfits[turn % outfits.length]?.pieces ?? []).flatMap((p) => byId.get(p.id) ?? []);
 
   return (
