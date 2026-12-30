@@ -1,14 +1,21 @@
 import "server-only";
+import { and, eq } from "drizzle-orm";
 import { headers } from "next/headers";
 import { currentUser, getAuth } from "./auth";
 import { accountActive, ComposioError, composioConfigured, proxyGet, type GoogleApp } from "./composio";
 import { connectedAccount } from "./connections";
+import { getDb, schema } from "./db";
 import { receiptText, type MailPart } from "./email";
 import type { CalendarEvent } from "./stylist/occasion";
 import { GOOGLE_SCOPES } from "./google-scopes";
 
 /** Google is not connected, the permission was unticked, or access has expired. */
 export class GoogleAccessError extends Error {}
+
+/** The site's own Google project does not have this service switched on, which the person cannot fix. */
+export class GoogleSetupError extends Error {}
+
+const { account } = schema;
 
 async function googleAccount() {
   const accounts = await (await getAuth()).api.listUserAccounts({ headers: await headers() });
@@ -36,14 +43,18 @@ export async function googleConnected(app: GoogleApp): Promise<boolean> {
     return Boolean(user && (await connectedAccount(user.id, app)));
   }
   // Google lets people untick individual permissions, so check what was actually granted.
-  const scopes = (await googleAccount())?.scopes ?? [];
-  return GOOGLE_SCOPES.every((s) => scopes.includes(s));
+  const user = await currentUser();
+  if (!user) return false;
+  const [row] = await (await getDb()).select({ granted: account.granted }).from(account)
+    .where(and(eq(account.userId, user.id), eq(account.providerId, "google")));
+  return Boolean(row?.granted?.split(" ").includes(GOOGLE_SCOPES[app]));
 }
 
 type Get = <T>(url: string, params: [string, string][]) => Promise<T>;
 
 /** Google also answers 403 when it is asked too often, which reconnecting would not fix. */
 function check(status: number, body: unknown) {
+  if (status === 403 && /SERVICE_DISABLED|accessNotConfigured/.test(JSON.stringify(body) ?? "")) throw new GoogleSetupError("This Google service is switched off");
   if (status === 401 || (status === 403 && !/rateLimitExceeded|quotaExceeded/i.test(JSON.stringify(body) ?? ""))) {
     throw new GoogleAccessError(`Google refused access (${status})`);
   }

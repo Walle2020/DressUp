@@ -45,6 +45,8 @@ export const account = pgTable("account", {
   accessTokenExpiresAt: timestamp("access_token_expires_at", { withTimezone: true }),
   refreshTokenExpiresAt: timestamp("refresh_token_expires_at", { withTimezone: true }),
   scope: text(),
+  /** What Google granted last time. Better Auth leaves `scope` as it was when someone signs in again. */
+  granted: text(),
   password: text(),
   createdAt,
   updatedAt,

@@ -23,7 +23,6 @@ Open http://localhost:3000 and choose **See an example**. No accounts or keys ar
    | `BETTER_AUTH_URL` | Your production address, for the Production environment only |
    | `ANTHROPIC_API_KEY` | Your Claude API key |
    | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | From **Connect Google** |
-   | `COMPOSIO_API_KEY` | From **Connect Gmail through Composio** |
 
    Anyone who signs in with Google can use AI, which is billed to your key. Guests cannot. Each person can have 1,000 emails and 1,000 photos read per calendar month (`lib/quota.ts`). Set a monthly spend limit in the Claude Console too, since the number of people is not limited.
 
@@ -43,14 +42,16 @@ Preview deployments run migrations too, so give them their own database branch i
    - `https://YOUR-DOMAIN/api/auth/callback/google`
 5. Copy the client ID and secret into the environment variables.
 
+Signing in asks for Gmail in the same step, and the scan starts as soon as the person is back. Calendar is optional, under You.
+
 While the consent screen is in Testing, only listed test users can connect, and Google asks them to reconnect every seven days. Opening Gmail access to the public requires Google's restricted-scope review, which includes a security assessment.
 
 ## Connect Gmail through Composio
 
-With `COMPOSIO_API_KEY` set, Google sign-in asks only for a name and email address, and people connect Gmail and Calendar through [Composio](https://docs.composio.dev/docs/authentication/managed-auth-for-custom-tools). Google's restricted-scope review then applies to Composio's app rather than yours.
+This is off by default, because Composio needs its own approval after signing in, so the scan cannot start with one tap. With `USE_COMPOSIO` set to `true` and `COMPOSIO_API_KEY` set, Google sign-in asks only for a name and email address, and people connect Gmail and Calendar through [Composio](https://docs.composio.dev/docs/authentication/managed-auth-for-custom-tools). Google's restricted-scope review then applies to Composio's app rather than yours.
 
 1. Create a project in the [Composio dashboard](https://dashboard.composio.dev/settings) and create a project API key. It starts with `ak_`; other kinds, such as `ck_` and `uak_`, are refused. The full key is shown only once.
-2. Add it to Vercel as `COMPOSIO_API_KEY` and redeploy. Anyone who had connected Gmail directly needs to connect it again.
+2. Add it to Vercel as `COMPOSIO_API_KEY`, set `USE_COMPOSIO` to `true`, and redeploy. Anyone who had connected Gmail directly needs to connect it again.
 3. In Google Cloud, remove the Gmail and Calendar scopes from the consent screen and publish the app, so that anyone can sign in.
 
 By default Composio asks for full access to the mailbox and calendar, though DressUp only reads. To ask for less, create a Gmail auth config with the scope `gmail.readonly` and a Calendar one with `calendar.readonly`, and set their IDs as `COMPOSIO_GMAIL_AUTH_CONFIG_ID` and `COMPOSIO_CALENDAR_AUTH_CONFIG_ID`. Check with Composio support first that its Google app is approved for those scopes, or Google may block the connection.
@@ -82,7 +83,7 @@ The garment drawings are flat outlines with folds and weave laid over them. Afte
 - **Gaps** come from adding each of a list of staples to your wardrobe and measuring how much your outfits improve (`lib/stylist/gaps.ts`). Products come from `lib/shop.ts`, which keeps only the right garment from shops with good ratings.
 - **Gmail is read automatically** once connected (`components/mail.tsx`, `app/api/mail/route.ts`): three years the first time, then only new mail, at most every six hours while someone is on the site. It can be stopped, or turned off under You.
 - **Imports wait for review**, because receipts include gifts and returns. Return emails are matched to purchases (`lib/receipts.ts`) and flag the item; nothing is removed without you.
-- **Privacy.** Composio holds the Google permission and passes on each Gmail and Calendar request. Without Composio, Google tokens are encrypted in the database. The text of matching order emails and the photos you pick are sent to the model. Only clothing details and garment crops are stored. Product searches carry the garment, department, country and price range, never who is asking.
+- **Privacy.** Google tokens are encrypted in the database. With Composio turned on, it holds them instead and passes on each request. The text of matching order emails and the photos you pick are sent to the model. Only clothing details and garment crops are stored. Product searches carry the garment, department, country and price range, never who is asking.
 
 - **Leaving.** Deleting an account under You removes its Composio connections and all its data. `app/privacy/page.tsx` tells people what is read, kept and shared, so update it when that changes.
 

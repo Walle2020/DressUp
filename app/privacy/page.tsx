@@ -1,10 +1,12 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { composioConfigured } from "@/lib/composio";
 
 export const metadata: Metadata = { title: "Privacy at DressUp" };
 
 /** Describes what the code does. Change it whenever what is read, kept or sent changes. */
 export default function Privacy() {
+  const composio = composioConfigured();
   return (
     <div className="narrow page">
       <h1>Privacy</h1>
@@ -12,18 +14,18 @@ export default function Privacy() {
       <section className="section">
         <h2>What DressUp reads</h2>
         <p><strong>Your Google sign-in.</strong> Your name, email address and picture.</p>
-        <p><strong>Gmail, if you connect it.</strong> DressUp searches for order, receipt and return emails that mention clothes, and reads those. It never sends, changes or deletes mail.</p>
+        <p><strong>Gmail, if you allow it.</strong> DressUp searches for order, receipt and return emails that mention clothes, and reads those. It never sends, changes or deletes mail.</p>
         <p><strong>Calendar, if you connect it.</strong> The titles, times and your replies for events on the day you are viewing, to match outfits to your plans. Events are held in memory for a few minutes and never saved.</p>
         <p><strong>Photos you choose.</strong> DressUp looks for clothes in them. It does not recognise faces.</p>
       </section>
       <section className="section">
         <h2>What it keeps</h2>
-        <p>Your account details, the answers you give under You, your clothes with small pictures of them, the outfits you choose or turn down, and which kinds of shop links you open. It also keeps a list of email reference numbers, so the same email is not read twice, and the network address and browser type of each sign-in, for security.</p>
+        <p>Your account details, {!composio && "your permission to read Gmail and Calendar in encrypted form, "}the answers you give under You, your clothes with small pictures of them, the outfits you choose or turn down, and which kinds of shop links you open. It also keeps a list of email reference numbers, so the same email is not read twice, and the network address and browser type of each sign-in, for security.</p>
         <p>The emails and the full photos are not kept.</p>
       </section>
       <section className="section">
         <h2>Who else is involved</h2>
-        <p><strong>Composio</strong> holds your permission for Gmail and Calendar, and passes on what DressUp asks Google for.</p>
+        {composio && <p><strong>Composio</strong> holds your permission for Gmail and Calendar, and passes on what DressUp asks Google for.</p>}
         <p><strong>Anthropic</strong> provides the AI that reads the matching emails and the photos you choose.</p>
         <p><strong>Vercel and Neon</strong> run the site and its database.</p>
         <p><strong>Open-Meteo</strong> gets the location of your city, for the forecast.</p>
@@ -32,7 +34,7 @@ export default function Privacy() {
       </section>
       <section className="section">
         <h2>Your choices</h2>
-        <p>Under <Link href="/you">You</Link>, you can disconnect Gmail or Calendar, or delete your account and everything in it. You can also withdraw the permission in your <a href="https://myaccount.google.com/connections" rel="noopener">Google account</a>.</p>
+        <p>Under <Link href="/you">You</Link>, you can {composio ? "disconnect Gmail or Calendar" : "stop DressUp checking your Gmail"}, or delete your account and everything in it. You can also withdraw its access to Gmail and Calendar in your <a href="https://myaccount.google.com/connections" rel="noopener">Google account</a>.</p>
       </section>
     </div>
   );

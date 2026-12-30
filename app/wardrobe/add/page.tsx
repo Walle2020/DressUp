@@ -3,7 +3,7 @@ import { GoogleButton, ReceiptImport } from "@/components/client";
 import { AccessNote, ConnectionResult } from "@/components/connection";
 import { GarmentArt } from "@/components/garment-art";
 import { GarmentFields } from "@/components/garment-fields";
-import { CheckMail } from "@/components/mail";
+import { AfterMail, MailStep } from "@/components/mail";
 import { PhotoImport } from "@/components/photos";
 import { requireUser } from "@/lib/auth";
 import { composioConfigured } from "@/lib/composio";
@@ -17,38 +17,47 @@ export default async function Add({ searchParams }: { searchParams: Promise<{ go
   const composio = composioConfigured();
   const ai = canUseAi(user);
   const guest = Boolean(user.isAnonymous);
-  const [connected, garments, { mailCheckedAt, timezone }] = await Promise.all([
+  const [connected, garments, { mailAuto, mailCheckedAt, timezone }] = await Promise.all([
     googleConfigured && !guest && googleConnected("gmail"), getGarments(user.id), getProfile(user.id),
   ]);
   const found = garments.filter((g) => g.status === "review");
   const first = !garments.some((g) => g.status === "owned" && g.source !== "sample");
   const checked = mailCheckedAt && new Intl.DateTimeFormat("en", { timeZone: timezone, dateStyle: "medium", timeStyle: "short" }).format(mailCheckedAt);
+  // The layout starts the first check by itself.
+  const starting = connected && ai && mailAuto && !mailCheckedAt;
   return (
     <div className="wide page">
       <h1>{first ? "Let's build your wardrobe" : "Add clothes"}</h1>
-      <p className="lead">{first ? "Start with your order emails, then add photos to catch what they miss." : "New orders arrive by themselves once Gmail is connected. Photos catch the rest."}</p>
       <ConnectionResult outcome={google} />
 
-      <div className="sources">
-        <section>
+      <ol className="steps">
+        <li>
           <h2>Your order emails</h2>
-          <p>DressUp reads three years of orders and returns, and keeps the clothes, not the emails.</p>
           {!googleConfigured ? <p className="error">Google sign-in is not set up on this site. Its owner needs to add {missingGoogle.map((m, i) => <span key={m}>{i > 0 && " and "}<code>{m}</code></span>)} in the Vercel project settings, then redeploy.</p>
-            : guest ? <div><GoogleButton mode="sign-in" composio={composio}>Sign in with Google</GoogleButton></div>
-            : !connected ? <><div><GoogleButton mode="connect" composio={composio}>Connect Gmail</GoogleButton></div>{composio && <AccessNote app="Gmail" />}</>
-            : <><p><strong>Gmail is connected.</strong>{checked && ` Last checked ${checked}.`}</p>{checked && <div><CheckMail disabled={!ai} /></div>}</>}
-        </section>
-        <section>
+            : connected ? <MailStep checked={checked} starting={starting} composio={composio} />
+            : (
+              <>
+                <p>DressUp reads three years of orders and returns, and keeps the clothes, not the emails.{!guest && !composio && " If Google shows a box beside Gmail, tick it."}</p>
+                <GoogleButton mode={guest ? "sign-in" : "connect"} composio={composio}>{guest ? "Sign in with Google" : "Connect Gmail"}</GoogleButton>
+                {composio && !guest && <AccessNote app="Gmail" />}
+              </>
+            )}
+        </li>
+        <li>
           <h2>Photos of you</h2>
-          <p>Choose up to 400, about a year. DressUp skips repeats and picks out what you are wearing.</p>
-          {ai ? <PhotoImport disabled={false} account={user.id} /> : googleConfigured && <p className="soft">{guest ? "Sign in first, then choose your photos." : "Reading photos is not available for this account."}</p>}
-          <details>
-            <summary>How to choose photos</summary>
-            <p>Pick ones you are in. On an iPhone, search for your own name when the photos open, then slide across the pictures to select many. In group photos you&apos;ll be asked to point yourself out.</p>
-            <p>An AI service reads the photos. DressUp doesn&apos;t recognise faces, and keeps only a small crop of each garment.</p>
-          </details>
-        </section>
-      </div>
+          {!ai ? <p className="soft">{guest ? "Next, once you have signed in." : "Reading photos is not available for this account."}</p> : (
+            <AfterMail waiting={starting}>
+              <p>These catch what your emails miss, such as anything bought in a shop. Choose up to 400, about a year.</p>
+              <PhotoImport disabled={false} account={user.id} />
+              <details>
+                <summary>How to choose photos</summary>
+                <p>Pick ones you are in. On an iPhone, search for your own name when the photos open, then slide across the pictures to select many. In group photos you&apos;ll be asked to point yourself out.</p>
+                <p>An AI service reads the photos. DressUp doesn&apos;t recognise faces, and keeps only a small crop of each garment.</p>
+              </details>
+            </AfterMail>
+          )}
+        </li>
+      </ol>
 
       {found.length > 0 && (
         <section className="section">

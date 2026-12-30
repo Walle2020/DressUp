@@ -10,7 +10,8 @@ export type GoogleApp = "gmail" | "googlecalendar";
 export const isGoogleApp = (v: unknown): v is GoogleApp => v === "gmail" || v === "googlecalendar";
 
 const apiKey = () => pasted(process.env.COMPOSIO_API_KEY);
-export const composioConfigured = () => Boolean(apiKey());
+/** Off unless asked for: Composio always needs an approval of its own, after signing in. */
+export const composioConfigured = () => process.env.USE_COMPOSIO === "true" && Boolean(apiKey());
 
 /** Optional: a config that asks for narrower permissions than Composio's defaults. */
 const authConfig = (app: GoogleApp) =>

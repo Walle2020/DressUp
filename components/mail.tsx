@@ -2,12 +2,14 @@
 
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useSyncExternalStore, type ReactNode } from "react";
 import { GoogleButton } from "@/components/client";
 import type { ImportResult } from "@/lib/mail";
 
 const CHECK_NOW = "dressup:check-mail";
+const STOP = "dressup:stop-mail";
 const LOCK = "dressup-mail";
+const halt = () => window.dispatchEvent(new Event(STOP));
 /** Stops a very full mailbox from running for hours. The next check carries on from there. */
 const MAX_PAGES = 50;
 
@@ -19,20 +21,29 @@ const ask = async (body: object): Promise<ImportResult> => {
 };
 const items = (n: number) => `${n} ${n === 1 ? "item" : "items"}`;
 
+type Outcome = { asked: boolean; stopped?: boolean; error?: string; reconnect?: boolean } & Totals;
+type State = { progress?: Totals; result?: Outcome };
+
+/** Shared by the bar in the layout and the page for building a wardrobe. */
+let state: State = {};
+const IDLE: State = {};
+const listeners = new Set<() => void>();
+const update = (next: State) => { state = next; listeners.forEach((l) => l()); };
+const subscribe = (l: () => void) => { listeners.add(l); return () => { listeners.delete(l); }; };
+const useMail = () => useSyncExternalStore(subscribe, () => state, () => IDLE);
+
 /** Lives in the layout, so a check keeps going while someone moves around the site. */
 export function MailCheck({ due, composio }: { due: boolean; composio: boolean }) {
   const router = useRouter();
   const path = usePathname();
-  const [progress, setProgress] = useState<Totals>();
-  const [result, setResult] = useState<{ asked: boolean; stopped?: boolean; error?: string; reconnect?: boolean } & Totals>();
+  const { progress, result } = useMail();
   const stop = useRef(false);
 
   const run = useCallback(async (asked: boolean) => {
     const work = async () => {
       stop.current = false;
-      setResult(undefined);
       const t: Totals = { checked: 0, found: 0, returned: 0, failed: 0 };
-      setProgress({ ...t });
+      update({ progress: { ...t } });
       let next: string | undefined;
       let error: { error: string; reconnect?: boolean } | undefined;
       try {
@@ -40,7 +51,7 @@ export function MailCheck({ due, composio }: { due: boolean; composio: boolean }
           const page = await ask({ next, failed: t.failed > 0 });
           if ("error" in page) { error = page; break; }
           for (const k of ["checked", "found", "returned", "failed"] as const) t[k] += page[k];
-          setProgress({ ...t });
+          update({ progress: { ...t } });
           // The page for building a wardrobe shows pieces as they turn up.
           if (page.found && window.location.pathname === "/wardrobe/add") router.refresh();
           next = page.next;
@@ -51,8 +62,7 @@ export function MailCheck({ due, composio }: { due: boolean; composio: boolean }
         // Leaving the site mid-check lands here too. The next visit carries on.
         error = { error: "The connection dropped. Anything already found is saved." };
       }
-      setProgress(undefined);
-      setResult({ ...t, ...error, asked, stopped: stop.current });
+      update({ result: { ...t, ...error, asked, stopped: stop.current } });
       router.refresh();
     };
     // One check at a time, even with several tabs open.
@@ -60,7 +70,6 @@ export function MailCheck({ due, composio }: { due: boolean; composio: boolean }
     else await work();
   }, [router]);
 
-  // eslint-disable-next-line react-hooks/set-state-in-effect
   useEffect(() => { if (due) void run(false); }, [due, run]);
 
   useEffect(() => {
@@ -76,13 +85,21 @@ export function MailCheck({ due, composio }: { due: boolean; composio: boolean }
   }, [run, router]);
 
   // Looking them over is what the message asks for, so it has done its job.
-  if (result && !result.error && path === "/wardrobe/review") setResult(undefined);
+  useEffect(() => { if (result && !result.error && path === "/wardrobe/review") update({}); }, [result, path]);
+  useEffect(() => {
+    const stopNow = () => { stop.current = true; };
+    window.addEventListener(STOP, stopNow);
+    return () => window.removeEventListener(STOP, stopNow);
+  }, []);
+
+  // The page for building a wardrobe says all this itself.
+  if (path === "/wardrobe/add") return null;
 
   if (progress) {
     return (
       <div className="mail"><div className="wide">
         <p role="status">{progress.checked ? `${progress.checked} emails read, ${items(progress.found)} found` : "Looking through your order emails"}</p>
-        <button type="button" className="link" onClick={() => { stop.current = true; }}>Stop</button>
+        <button type="button" className="link" onClick={halt}>Stop</button>
       </div></div>
     );
   }
@@ -91,7 +108,6 @@ export function MailCheck({ due, composio }: { due: boolean; composio: boolean }
   const news = found + returned > 0;
   // A check nobody asked for stays quiet unless there is something to say.
   if (!news && !reconnect && !stopped && !asked) return null;
-  if (news && !error && path === "/wardrobe/add") return null;
   return (
     <div className="mail"><div className="wide">
       <p role={error ? "alert" : "status"}>
@@ -102,14 +118,51 @@ export function MailCheck({ due, composio }: { due: boolean; composio: boolean }
         {error && ` ${error}`}
       </p>
       <span className="row">
-        {reconnect && <GoogleButton mode="connect" composio={composio}>Connect Google</GoogleButton>}
+        {reconnect && <GoogleButton mode="connect" composio={composio}>Connect Gmail</GoogleButton>}
         {news && <Link className="link" href="/wardrobe/review">Review</Link>}
-        <button type="button" className="link" onClick={() => setResult(undefined)}>Close</button>
+        <button type="button" className="link" onClick={() => update({})}>Close</button>
       </span>
     </div></div>
   );
 }
 
-export function CheckMail({ disabled }: { disabled: boolean }) {
-  return <button type="button" className="button quiet" disabled={disabled} onClick={() => window.dispatchEvent(new Event(CHECK_NOW))}>Check now</button>;
+const checkNow = () => window.dispatchEvent(new Event(CHECK_NOW));
+
+/** The first step of building a wardrobe. It starts by itself as soon as someone has signed in. */
+export function MailStep({ checked, starting, composio }: { checked: string | null; starting: boolean; composio: boolean }) {
+  const { progress, result } = useMail();
+  if (progress || (starting && !result)) {
+    return (
+      <div className="stack">
+        <progress aria-label="Reading your order emails" />
+        <p role="status">
+          {progress?.checked ? `${progress.checked} emails read, ${items(progress.found)} found so far.` : "Looking for order emails from the last three years."} Keep this page open.
+        </p>
+        {progress && <div><button type="button" className="link" onClick={halt}>Stop</button></div>}
+      </div>
+    );
+  }
+  if (result?.error) {
+    return (
+      <>
+        <p className="error" role="alert">{result.found > 0 && `Found ${items(result.found)}, then stopped. `}{result.error}</p>
+        {result.reconnect ? <GoogleButton mode="connect" composio={composio}>Connect Gmail</GoogleButton> : <button type="button" className="button quiet" onClick={checkNow}>Try again</button>}
+      </>
+    );
+  }
+  return (
+    <>
+      <p role="status">
+        {result?.checked ? `${result.checked} emails read, ${items(result.found)} found.` : result ? "No new order emails about clothes." : checked ? `Last checked ${checked}.` : "Your emails have not been read yet."}
+        {result && result.failed > 0 && ` ${result.failed} could not be read and will be tried again.`}
+      </p>
+      <button type="button" className="link" onClick={checkNow}>Check again</button>
+    </>
+  );
+}
+
+/** Holds the second step back until the first is finished, unless there is no first step to wait for. */
+export function AfterMail({ waiting, children }: { waiting: boolean; children: ReactNode }) {
+  const { progress, result } = useMail();
+  return progress || (waiting && !result) ? <p className="soft">Next, once your emails are read.</p> : children;
 }

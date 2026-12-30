@@ -12,6 +12,6 @@ export function AccessNote({ app }: { app: "Gmail" | "Calendar" }) {
 /** Says what went wrong, after coming back from Google. */
 export function ConnectionResult({ outcome }: { outcome: unknown }) {
   if (outcome === "other") return <div className="banner"><p className="error" role="alert">That is a different Google account, so it was not connected. Choose the one you signed in with.</p></div>;
-  if (outcome === "failed") return <div className="banner"><p className="error" role="alert">The connection was not finished. Try again.</p></div>;
+  if (outcome === "failed") return <div className="banner"><p className="error" role="alert">Gmail or Calendar was not connected. Try again, and choose the same Google account you signed in with.</p></div>;
   return null;
 }

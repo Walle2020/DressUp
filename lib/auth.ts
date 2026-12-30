@@ -22,6 +22,7 @@ async function create() {
       ? {
           google: {
             ...googleClient,
+            getAccountFields: (tokens) => ({ granted: tokens.scopes?.join(" ") }),
             // With Composio, Google sign-in only says who someone is.
             ...(composioConfigured()
               ? { prompt: "select_account" as const }
@@ -32,7 +33,7 @@ async function create() {
     // The landing page says what went wrong.
     onAPIError: { errorURL: "/welcome" },
     // Google tokens can read mail, so they are never stored in plain text.
-    account: { encryptOAuthTokens: true },
+    account: { encryptOAuthTokens: true, additionalFields: { granted: { type: "string", required: false } } },
     plugins: [
       anonymous({
         // Someone who tried the sample first keeps what they added themselves.

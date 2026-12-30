@@ -31,6 +31,7 @@ beforeAll(async () => {
 }, 30_000);
 
 beforeEach(async () => {
+  vi.stubEnv("USE_COMPOSIO", "true");
   vi.stubEnv("COMPOSIO_API_KEY", "test");
   await db.delete(schema.connection);
   await db.delete(schema.aiUse);

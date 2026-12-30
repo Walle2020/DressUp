@@ -73,7 +73,12 @@ export function SignIn({ google, composio, guest }: { google: boolean; composio:
         <button type="button" className={google ? "link" : "button"} onClick={trySample} disabled={pending} aria-busy={pending}>See an example</button>
       </div>
       {error && <p className="error" role="alert">{error}</p>}
-      {google && <p className="small">Starts with your Google account. <Link href="/privacy">How DressUp uses your information</Link></p>}
+      {google && (
+        <p className="small">
+          {composio ? "Starts with your Google account." : "Google will ask to share your email. DressUp only reads messages about clothes you ordered or returned."}{" "}
+          <Link href="/privacy">How DressUp uses your information</Link>
+        </p>
+      )}
     </div>
   );
 }
@@ -103,8 +108,13 @@ export function GoogleButton({ mode, composio, app = "gmail", children }: {
       else window.location.href = result.url;
       return;
     }
-    const options = { provider: "google" as const, ...(!composio && { scopes: GOOGLE_SCOPES }), // Today sends anyone without clothes to build their wardrobe first.
-      callbackURL: window.location.pathname === "/welcome" ? "/today" : "/wardrobe/add" };
+    // Today sends anyone without clothes to build their wardrobe first.
+    const home = app === "gmail" ? "/wardrobe/add" : "/you";
+    const options = {
+      provider: "google" as const, ...(!composio && { scopes: [GOOGLE_SCOPES[app]] }),
+      callbackURL: window.location.pathname === "/welcome" ? "/today" : home,
+      ...(mode === "connect" && { errorCallbackURL: `${home}?google=failed` }),
+    };
     const { error } = mode === "sign-in" ? await authClient.signIn.social(options) : await authClient.linkSocial(options);
     if (error) setError("Google did not open. Try again.");
   });

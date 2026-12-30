@@ -27,11 +27,11 @@ export default async function You({ searchParams }: { searchParams: Promise<{ go
       </SettingsForm>
       <section className="section">
         <h2>Account</h2>
-        <p>{user.isAnonymous ? "You are using a guest account that lives in this browser. If you sign out, you can't get back to it." : `Signed in as ${user.email}.${composio ? "" : ` Gmail and Calendar are ${connected ? "connected" : "not connected"}.`}`}</p>
+        <p>{user.isAnonymous ? "You are using a guest account that lives in this browser. If you sign out, you can't get back to it." : `Signed in as ${user.email}.${composio ? "" : ` Gmail is ${connected ? "connected" : "not connected"}. Calendar is ${calendar ? "connected" : "not connected, so meetings are not counted"}.`}`}</p>
         <div className="row">
           {googleConfigured && (user.isAnonymous
             ? <GoogleButton mode="sign-in" composio={composio}>Sign in with Google</GoogleButton>
-            : !composio && <GoogleButton mode="connect" composio={false}>{connected ? "Reconnect Google" : "Connect Gmail and Calendar"}</GoogleButton>)}
+            : !composio && <>{!connected && <GoogleButton mode="connect" composio={false}>Connect Gmail</GoogleButton>}{!calendar && <GoogleButton mode="connect" composio={false} app="googlecalendar">Connect Calendar</GoogleButton>}</>)}
           <SignOut />
         </div>
         {composio && signedIn && ([["gmail", "Gmail", connected], ["googlecalendar", "Calendar", calendar]] as const).map(([app, name, on]) => (

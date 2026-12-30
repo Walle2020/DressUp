@@ -6,7 +6,7 @@ import { getDb, schema } from "./db";
 import type { Garment } from "./db/schema";
 import { trustedImage } from "./email";
 import { extractFromReceipt, type ExtractedItem, type ExtractedReceiptItem } from "./extract";
-import { GoogleAccessError, listReceipts } from "./google";
+import { GoogleAccessError, GoogleSetupError, listReceipts } from "./google";
 import { mailSince, type ImportResult } from "./mail";
 import { OVER, useQuota } from "./quota";
 import { reconcile } from "./receipts";
@@ -94,8 +94,9 @@ export async function readMail(userId: string, through: Date | null, pageToken?:
     }
     return { found, returned, checked: page.ids.length, failed, next: page.nextPageToken };
   } catch (error) {
-    if (error instanceof GoogleAccessError) return { error: "Google access has expired or was not granted. Connect Google again.", reconnect: true };
+    if (error instanceof GoogleAccessError) return { error: "Google access has expired. Connect Gmail again.", reconnect: true };
     console.error("Gmail scan failed", error);
+    if (error instanceof GoogleSetupError) return { error: "This site cannot read Gmail yet. Its owner needs to enable the Gmail API in Google Cloud." };
     return { error: "Gmail is not responding. Try again in a few minutes." };
   }
 }
