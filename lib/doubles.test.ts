@@ -21,7 +21,7 @@ describe("possible doubles", () => {
     for (const other of [{ pattern: "striped" as const }, { color: "red" as const }, { returnedOn: "2026-01-02" }]) expect(asked([mail("m", other), g("p")])).toHaveLength(0);
     expect(asked([mail("m"), g("p", { brand: "Zenith" })])).toHaveLength(0);
   });
-  it("asks about photos from another day, unless type or color differ", () => {
+  it("asks about photos that were not read together, unless type or color differ", () => {
     const later = { createdAt: new Date("2026-12-09T10:00:00Z") };
     expect(asked([g("old"), g("new", later)])).toEqual([["new", ["old"]]]);
     expect(asked([g("old"), g("new", { ...later, color: "black" })])).toHaveLength(0);

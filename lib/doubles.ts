@@ -22,10 +22,8 @@ export interface Doubt<T> { piece: T; candidates: T[] }
 /** How much each source knows. A receipt has the brand and date, a ticked basic only a type and color, a photo not even whose it is. */
 const knows = (g: Owned) => ({ gmail: 2, receipt: 2, manual: 1, photo: 0 })[g.source] ?? -1;
 
-/** Photos read together were told apart by the reader. Longer apart than this, they come from another visit. */
-const ANOTHER_VISIT = 30 * 60_000;
-/** Both show the real thing, so they should agree on type and color. */
-const laterPhoto = (piece: Owned, g: Owned) => piece.kind === g.kind && piece.color === g.color && piece.source === "photo" && g.source === "photo" && piece.createdAt.getTime() - g.createdAt.getTime() > ANOTHER_VISIT;
+/** Photos read together are saved at the same moment, and the reader told those apart. Any others may show one thing twice, and should agree on type and color. */
+const laterPhoto = (piece: Owned, g: Owned) => piece.kind === g.kind && piece.color === g.color && piece.source === "photo" && g.source === "photo" && piece.createdAt > g.createdAt;
 
 /** Shades a lamp or a shop's own wording often swaps. */
 const COLOR_MIXUPS: Color[][] = [["black", "navy"], ["black", "grey"], ["navy", "blue"], ["blue", "denim"], ["denim", "light blue"], ["blue", "light blue"], ["white", "cream"], ["cream", "beige"], ["beige", "brown"], ["olive", "green"], ["olive", "brown"], ["burgundy", "red"]];

@@ -103,9 +103,10 @@ class PhotoRun {
     if (n) this.set({ [key]: this.state[key] + n });
   }
 
-  async start(files: File[], account: string): Promise<void> {
+  /** With `keep`, these belong with the photos before them, even if those have been read by now. */
+  async start(files: File[], account: string, keep = false): Promise<void> {
     if (!files.length || this.sorting) return;
-    if (this.state.working) return this.more(files, account);
+    if (this.state.working || (keep && this.state.total)) return this.more(files, account, keep);
     this.store = `dressup-photos-${account}`;
     try { this.read = new Set(JSON.parse(localStorage.getItem(this.store) ?? "[]")); } catch { this.read = new Set(); }
     // Shown at once: finding the newest of several hundred takes a moment.
@@ -119,10 +120,10 @@ class PhotoRun {
   }
 
   /** Photos chosen while others are being read join the queue. */
-  private async more(files: File[], account: string): Promise<void> {
+  private async more(files: File[], account: string, keep: boolean): Promise<void> {
     const chosen = await newest(files);
     // The last batch may have finished in the meantime.
-    if (!this.state.working) return this.start(files, account);
+    if (!this.state.working && !keep) return this.start(files, account);
     this.chosen.push(...chosen);
     this.files.push(...chosen);
     this.failures = 0;
