@@ -4,14 +4,15 @@ import { getDb, schema } from "./db";
 
 const { aiUse } = schema;
 
-/** What one person can use in a calendar month. `look` is pictures of outfits, the dearest: two a day. Enough for a first import of three years of orders and a year of photos. */
-export const MONTHLY = { mail: 1000, photo: 1000, style: 400, look: 62, sense: 300 };
+/** What one person can use in a calendar month. `look` is pictures of outfits: two a day. `picture` is one for each garment, about $5 at most. Enough for a first import of three years of orders and a year of photos. */
+export const MONTHLY = { mail: 1000, photo: 1000, style: 400, look: 62, sense: 300, picture: 150 };
 export type Quota = keyof typeof MONTHLY;
 export const OVER = {
   mail: "You've reached this month's limit for reading emails and receipts. It starts again next month.",
   style: "",
   sense: "",
   look: "You've had this month's realistic pictures. New ones start again next month.",
+  picture: "You've had this month's pictures of your clothes. The rest are made next month.",
   photo: "You've reached this month's limit for reading photos. It starts again next month.",
 };
 

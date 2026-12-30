@@ -20,7 +20,7 @@ import { isSportShoe } from "./sense";
 
 const g = (id: string, name: string, kind: Kind, color: Color = "navy", over: Partial<Garment> = {}): Garment => ({
   id, userId: "ana", name, kind, color, brand: null, apart: [], pattern: "plain", warmth: KINDS[kind].warmth, formality: KINDS[kind].formality,
-  waterproof: false, everyday: true, hex: null, accent: null, imageUrl: null, cutout: null, source: "gmail", status: "owned", purchasedOn: null, returnedOn: null,
+  waterproof: false, everyday: true, hex: null, accent: null, imageUrl: null, cutout: null, picture: null, pictureTries: 0, pictureAt: null, source: "gmail", status: "owned", purchasedOn: null, returnedOn: null,
   product: null, shade: null, orderNumber: null, seen: 0, createdAt: new Date(0), ...over,
 });
 const roll = g("roll", "Moss cashmere turtleneck", "sweater", "olive");

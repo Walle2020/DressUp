@@ -7,6 +7,7 @@ import { Dressed, PickOutfit } from "@/components/dressed";
 import { Feel } from "@/components/feel";
 import { Figure } from "@/components/figure";
 import { Cutouts } from "@/components/cutouts";
+import { Studio } from "@/components/studio";
 import { Look } from "@/components/look";
 import { Working } from "@/components/working";
 import { Hue } from "@/components/hue";
@@ -17,9 +18,9 @@ import { redirect } from "next/navigation";
 import { Suspense } from "react";
 import { requireUser } from "@/lib/auth";
 import type { Garment } from "@/lib/db/schema";
-import { getGarments, getProfile, getVerdicts, getWears, uncut } from "@/lib/data";
+import { getGarments, getProfile, getVerdicts, getWears, uncut, unpictured } from "@/lib/data";
 import { addDays, daysBetween, format, today } from "@/lib/dates";
-import { canUseAi, googleConfigured, picturesOn } from "@/lib/env";
+import { canPicture, canUseAi, googleConfigured, picturesOn } from "@/lib/env";
 import { lookKey, lookUrl, readyLooks } from "@/lib/look";
 import { eventsOn, googleConnected, GoogleAccessError } from "@/lib/google";
 import { explain, GOOD_ENOUGH, suggest, surprises, type DayContext } from "@/lib/stylist/engine";
@@ -163,6 +164,7 @@ export default async function Today() {
     <div className={`day sky-${skyOf(weather)}`}>
       <Turn page="today" turn={turn} />
       <Cutouts items={uncut(garments)} quiet />
+      {canPicture(user) && <Studio items={unpictured(garments)} quiet />}
       {profile.timezone === "UTC" && <TimezoneSync />}
       <div className="wide">
         {example && <p className="example">This is an example wardrobe. <Link href="/wardrobe/add">Build your own</Link></p>}

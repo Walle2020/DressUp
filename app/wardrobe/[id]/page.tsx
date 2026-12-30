@@ -34,7 +34,8 @@ export default async function Edit({ params }: { params: Promise<{ id: string }>
             <img src={garment.imageUrl} alt={`Where ${garment.name} was spotted`} loading="lazy" />
           </details>
         )}
-        {garment.cutout && <ActionButton className="link" action={showDrawing.bind(null, garment.id)}>Show a drawing instead</ActionButton>}
+        {garment.picture && !garment.cutout && <p className="small">When there is no photo to show, DressUp uses a picture made by AI. Details can differ.</p>}
+        {(garment.cutout || garment.picture) && <ActionButton className="link" action={showDrawing.bind(null, garment.id)}>Show a drawing instead</ActionButton>}
         <p><ActionButton className="button quiet" action={removeGarment.bind(null, id)} confirm={`Remove ${garment.name} from your wardrobe?`}>Remove from wardrobe</ActionButton></p>
       </div>
     </div>

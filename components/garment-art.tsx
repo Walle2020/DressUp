@@ -339,13 +339,15 @@ function Drawing({ kind, color, hex, pattern = "plain", name = "" }: Shown) {
 /** A garment's own picture, or a drawing of it when there is none or it no longer loads.
  * Something spotted in the owner's photos shows cut out, or drawn: a tile is for the garment, not for the person wearing it.
  * `decorative` is for pictures with the name written beside them. */
-export function GarmentArt({ imageUrl, cutout, decorative, name, ...shown }: Shown & { imageUrl?: string | null; cutout?: string | null; decorative?: boolean }) {
+export function GarmentArt({ imageUrl, cutout, picture, decorative, name, ...shown }: Shown & { imageUrl?: string | null; cutout?: string | null; picture?: string | null; decorative?: boolean }) {
   const label = decorative ? "" : name ?? KINDS[shown.kind].label;
   const drawing = (
     <svg className="garment-art" viewBox="0 0 100 120" role="img" aria-label={label}>
       <Drawing {...shown} name={name} />
     </svg>
   );
-  if (imageUrl?.startsWith("/api/picture/")) return cutout ? <Photo src={cutout} alt={label} cut>{drawing}</Photo> : drawing;
-  return imageUrl ? <Photo src={imageUrl} alt={label}>{drawing}</Photo> : drawing;
+  // A real picture first, then one made by AI, then the drawing.
+  const standIn = picture ? <Photo src={picture} alt={label}>{drawing}</Photo> : drawing;
+  if (imageUrl?.startsWith("/api/picture/")) return cutout ? <Photo src={cutout} alt={label} cut>{standIn}</Photo> : standIn;
+  return imageUrl ? <Photo src={imageUrl} alt={label}>{standIn}</Photo> : standIn;
 }
