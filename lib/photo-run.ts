@@ -30,6 +30,13 @@ const EMPTY: RunState = { working: false, total: 0, done: 0, found: 0, again: 0,
 const GIVE_UP_MS = 120_000;
 const wait = (ms: number) => new Promise((done) => setTimeout(done, ms));
 
+/** A phone pauses the page and cuts its requests when someone switches apps or locks the screen. */
+const inFront = () => new Promise<void>((done) => {
+  if (!document.hidden) return done();
+  const look = () => { if (!document.hidden) { document.removeEventListener("visibilitychange", look); done(); } };
+  document.addEventListener("visibilitychange", look);
+});
+
 function draw(image: ImageBitmap, area: Size & { x: number; y: number }, width: number, height: number) {
   const canvas = document.createElement("canvas");
   canvas.width = Math.max(1, Math.round(width));
@@ -80,6 +87,9 @@ class PhotoRun {
   private flush?: ReturnType<typeof setTimeout>;
   private awake?: WakeLockSentinel;
   private sorting = false;
+  /** How often they have left the page for another app or tab. */
+  private left = 0;
+  private watching = false;
 
   subscribe = (listener: () => void) => { this.listeners.add(listener); return () => { this.listeners.delete(listener); }; };
   snapshot = () => this.state;
@@ -183,9 +193,13 @@ class PhotoRun {
 
   private pump() {
     if (!this.state.working) this.set({ working: true });
-    if (!this.awake) {
-      void navigator.wakeLock?.request("screen").then((lock) => { if (this.state.working && !this.awake) this.awake = lock; else void lock.release(); }).catch(() => {});
+    if (!this.watching) {
+      this.watching = true;
+      document.addEventListener("visibilitychange", () => {
+        if (document.hidden) { this.left++; this.awake = undefined; } else if (this.state.working) this.stayAwake();
+      });
     }
+    this.stayAwake();
     while (this.lanes < LANES) {
       this.lanes++;
       void this.lane().finally(() => {
@@ -196,6 +210,13 @@ class PhotoRun {
         void this.awake?.release().catch(() => {});
         this.awake = undefined;
       });
+    }
+  }
+
+  /** Keeps the screen on. The browser drops this whenever the page is hidden, so it is asked for again on coming back. */
+  private stayAwake() {
+    if (!this.awake) {
+      void navigator.wakeLock?.request("screen").then((lock) => { if (this.state.working && !this.awake) this.awake = lock; else void lock.release(); }).catch(() => {});
     }
   }
 
@@ -269,11 +290,16 @@ class PhotoRun {
   }
 
   private async send(batch: Shot[]) {
-    let reply = await this.ask(batch).catch(() => null);
-    // A phone changing networks, or a busy service, usually recovers in moments.
-    if (!reply || reply.status >= 500) {
-      await wait(2000);
+    let reply: Awaited<ReturnType<PhotoRun["ask"]>> | null = null;
+    for (let tries = 0; tries < 2;) {
+      await inFront();
+      const leaving = this.left;
       reply = await this.ask(batch).catch(() => null);
+      if (reply && reply.status < 500) break;
+      // Cut off because they looked at something else, which says nothing about the service. It goes again once they are back.
+      if (reply || this.left === leaving) tries++;
+      // A phone changing networks, or a busy service, usually recovers in moments.
+      if (tries < 2) await wait(2000);
     }
     if (!reply || "error" in reply.result) {
       this.add("unread", batch.length);
@@ -326,7 +352,8 @@ class PhotoRun {
       image.close();
     }
     if (!crops.length) return;
-    await fetch("/api/photos", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(crops), signal: AbortSignal.timeout(GIVE_UP_MS) });
+    const save = () => fetch("/api/photos", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(crops), signal: AbortSignal.timeout(GIVE_UP_MS) });
+    await save().catch(async () => { await inFront(); await save(); });
     this.set({ finds: [...this.state.finds, ...crops.map((c) => c.image)].slice(-14) });
   }
 

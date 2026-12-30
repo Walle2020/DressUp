@@ -116,7 +116,7 @@ export function PhotoImport({ disabled, account }: { disabled: boolean; account:
       {working && <progress max={total} value={done} aria-label="Photos read" />}
       {(working || total > 0) && (
         <p role="status">
-          {working ? `${done} of ${count(total, "photo")} read, ${count(found, "new item")} so far. You can use the rest of DressUp, but keep it open.`
+          {working ? `${done} of ${count(total, "photo")} read, ${count(found, "new item")} so far. You can look around DressUp. If you switch apps, it carries on when you come back.`
             : found || again ? `Found ${count(found, "new item")}${again ? ` and recognised ${again} you already have` : ""}. ${notes}`
             : notes || "No clothes found in those photos."}
         </p>
