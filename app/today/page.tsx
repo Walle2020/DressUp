@@ -9,7 +9,8 @@ import { Figure } from "@/components/figure";
 import { Cutouts } from "@/components/cutouts";
 import { Look } from "@/components/look";
 import { Working } from "@/components/working";
-import { Tip } from "@/components/mascot";
+import { Mascot, Tip } from "@/components/mascot";
+import { ShareOutfit } from "@/components/share";
 import { Spin } from "@/components/spin";
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
@@ -182,6 +183,7 @@ export default async function Today() {
             <div className="reward">
               <h2>{reward.fact}</h2>
               <Progress {...reward} />
+              <ShareOutfit><Mascot sky={skyOf(weather)} wears={tip?.wears} /></ShareOutfit>
             </div>
             <Look title="You're wearing" garments={chosen} long={long} real={worn} actions={<ActionButton className="button quiet" action={clearOutfit.bind(null, day)}>Choose something else</ActionButton>}>
             </Look>

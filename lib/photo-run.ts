@@ -38,7 +38,7 @@ function draw(image: ImageBitmap, area: Size & { x: number; y: number }, width: 
   return canvas;
 }
 /** Opens a photo in whatever way this browser can. Only Safari reads an iPhone's HEIC photos by itself. */
-async function decode(file: File): Promise<ImageBitmap | null> {
+export async function openPhoto(file: File): Promise<ImageBitmap | null> {
   const own = await createImageBitmap(file, { imageOrientation: "from-image" }).catch(() => null);
   if (own) return own;
   const url = URL.createObjectURL(file);
@@ -211,7 +211,7 @@ class PhotoRun {
 
   /** Shrinks a photo for reading. Null means it was a repeat or could not be opened, which is counted here. */
   private async open(file: File, person?: { box: Box; size: Size }): Promise<Shot | null> {
-    const image = await decode(file).catch(() => null);
+    const image = await openPhoto(file).catch(() => null);
     const area = image && (person ? cropArea(person.box, person.size, image) : { x: 0, y: 0, width: image.width, height: image.height });
     if (!image || !area) {
       image?.close();
