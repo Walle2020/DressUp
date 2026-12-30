@@ -76,10 +76,10 @@ export default async function Welcome({ searchParams }: { searchParams: Promise<
           <h2>Dressed for the day you&apos;re having</h2>
           <p>Every morning, two outfits from your own clothes, picked for the weather and whether it&apos;s a workday or a day off.</p>
           <div className="days">
-            {DAYS.map(({ sky, day, brief, pieces }) => (
+            {DAYS.map(({ sky, day, brief, pieces }, i) => (
               <figure key={day} className={`sky-${sky}`}>
                 <figcaption><strong>{day}</strong>{brief}</figcaption>
-                <Figure pieces={named(...pieces).map((s) => ({ id: s.name, warmth: 0, formality: 3, waterproof: false, ...s }))} />
+                <Figure long={i > 0} pieces={named(...pieces).map((s) => ({ id: s.name, warmth: 0, formality: 3, waterproof: false, ...s }))} />
               </figure>
             ))}
           </div>

@@ -1,9 +1,11 @@
 import Link from "next/link";
+import { after } from "next/server";
 import { clearSample } from "../actions";
 import { ActionButton } from "@/components/client";
 import { Dresser } from "@/components/dresser";
 import { GarmentArt } from "@/components/garment-art";
 import { requireUser } from "@/lib/auth";
+import { matchShades } from "@/lib/shade";
 import { getGarments, getProfile, getWears } from "@/lib/data";
 import { today } from "@/lib/dates";
 import { suggest } from "@/lib/stylist/engine";
@@ -24,6 +26,7 @@ function thin(count: (s: Slot) => number): string | null {
 export default async function Wardrobe({ searchParams }: { searchParams: Promise<{ by?: string | string[] }> }) {
   const user = await requireUser();
   const [garments, wears, profile, query] = await Promise.all([getGarments(user.id), getWears(user.id, "2000-01-01"), getProfile(user.id), searchParams]);
+  after(() => matchShades(user.id, garments));
   const waiting = garments.filter((g) => g.status === "review").length;
   const owned = garments.filter((g) => g.status === "owned");
   const count = (slot: Slot) => owned.filter((g) => g.everyday && slotOf(g) === slot).length;

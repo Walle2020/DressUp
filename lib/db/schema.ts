@@ -124,6 +124,8 @@ export const garment = pgTable("garment", {
   everyday: boolean().notNull().default(true),
   /** The actual shade. Null until it has been worked out (`lib/understand.ts`). */
   hex: text(),
+  /** The second colour of a print, or empty. Null until compared with the shop's picture (`lib/shade.ts`). */
+  accent: text(),
   imageUrl: text("image_url"),
   source: text().$type<"gmail" | "receipt" | "photo" | "manual" | "sample">().notNull(),
   // Imports arrive as "review": an order can be a gift or a return, so the owner confirms each one.

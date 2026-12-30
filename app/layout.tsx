@@ -3,6 +3,7 @@ import { Instrument_Sans } from "next/font/google";
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { GarmentDefs } from "@/components/garment-art";
+import { FigureTone } from "@/components/tone";
 import { MailCheck } from "@/components/mail";
 import { PhotoStrip } from "@/components/photos";
 import { Nav } from "@/components/nav";
@@ -33,6 +34,7 @@ export default async function Layout({ children }: { children: ReactNode }) {
     <html lang="en" className={font.variable}>
       <body>
         <GarmentDefs />
+        <FigureTone />
         <header className="top">
           <div className="wide">
             <Link href="/" className="brand">DressUp</Link>

@@ -163,7 +163,8 @@ export function rankOutfits(
   if (required !== "dress") for (const t of pick("top")) for (const b of pick("bottom")) bases.push([t, b]);
   if (required !== "top" && required !== "bottom") for (const d of pick("dress")) bases.push([d]);
 
-  const shoes = pick("shoes");
+  // No shoes is an honest gap. Sandals in winter are a bad idea.
+  const shoes = pick("shoes").filter((p) => p === mustInclude || p.kind !== "sandals" || !(ctx.tempC < 14 || ctx.rain || ctx.snow));
   const outfits: Outfit[] = [];
   for (const base of bases)
     for (const layer of optional("layer"))
@@ -244,6 +245,13 @@ export function shortlistOutfits(ranked: Outfit[], count = 12): Outfit[] {
     for (const rest of pool) rest.dull = Math.max(rest.dull, likeness(o, rest.o) * 6 + (repeatsMain(o, rest.o) ? 1 : 0));
   }
   return chosen;
+}
+
+/** Other outfits good enough to land on by chance, besides those already on offer. */
+export function surprises(wardrobe: Piece[], ctx: DayContext, history: WearRecord[], offered: Outfit[]): Outfit[] {
+  const ranked = rankOutfits(wardrobe, ctx, history);
+  const floor = Math.max(GOOD_ENOUGH - 3, (ranked[0]?.score ?? 0) - 5);
+  return shortlistOutfits(ranked, 16).filter((o) => o.score >= floor && offered.every((x) => likeness(x, o) < 0.95));
 }
 
 /** Plain-language reasons, each one derived from the numbers that drove the score. */

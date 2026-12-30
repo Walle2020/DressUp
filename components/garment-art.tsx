@@ -131,13 +131,10 @@ const DRAWINGS: Record<Kind, Drawing> = {
   },
 };
 
-const isDark = (hex: string) => {
+export const isDark = (hex: string) => {
   const [r, g, b] = [1, 3, 5].map((at) => parseInt(hex.slice(at, at + 2), 16));
   return 0.3 * r + 0.59 * g + 0.11 * b < 118;
 };
-
-/** Worn open, so that what is underneath shows. */
-const OPEN: Kind[] = ["jacket", "coat", "raincoat"];
 
 /** Shared gradients and prints. Rendered once, in the layout. */
 export function GarmentDefs() {
@@ -154,21 +151,9 @@ export function GarmentDefs() {
             <pattern id={`p-graphic-${tone}`} width="100" height="120" patternUnits="userSpaceOnUse"><circle cx="50" cy="54" r="11" fill={ink} /><path d="M36 72 H64" stroke={ink} strokeWidth="3" /></pattern>
           </g>
         ))}
-        {(Object.keys(DRAWINGS) as Kind[]).filter((k) => DRAWINGS[k].inside).map((k) => (
-          <clipPath key={k} id={`cloth-${k}`}>
-            <path d={DRAWINGS[k].body} />
-            {DRAWINGS[k].side && <><path d={DRAWINGS[k].side} /><path d={DRAWINGS[k].side} transform="matrix(-1 0 0 1 100 0)" /></>}
-          </clipPath>
-        ))}
-        <clipPath id="worn-open"><path d="M-5 0 H36 C40 30 43 60 40 125 H-5 Z M105 0 H64 C60 30 57 60 60 125 H105 Z" /></clipPath>
-        <clipPath id="worn-neck"><path d="M30 0 H70 V60 H30 Z" /></clipPath>
-        <clipPath id="worn-under"><path d="M27 0 H73 V97 H28 Z" /></clipPath>
-        <clipPath id="worn-below"><path d="M44 0 H86 V95 H140 V240 H-10 V95 H44 Z" /></clipPath>
-        <linearGradient id="shoe-light"><stop offset="0" stopColor="#000" stopOpacity="0.3" /><stop offset="0.35" stopColor="#fff" stopOpacity="0.22" /><stop offset="0.6" stopColor="#fff" stopOpacity="0" /><stop offset="1" stopColor="#000" stopOpacity="0.34" /></linearGradient>
-        <linearGradient id="skin"><stop offset="0" stopColor="#000" stopOpacity="0.2" /><stop offset="0.32" stopColor="#fff" stopOpacity="0.14" /><stop offset="0.62" stopColor="#000" stopOpacity="0.02" /><stop offset="1" stopColor="#000" stopOpacity="0.26" /></linearGradient>
-        <linearGradient id="hair" x2="0.4" y2="1"><stop offset="0" stopColor="#5a4038" /><stop offset="1" stopColor="#2c1d1a" /></linearGradient>
+        <clipPath id="worn-tucked"><path d="M0 -36 H130 V130 H89 V86 H41 V130 H0 Z" /></clipPath>
+        <clipPath id="worn-under"><path d="M0 -36 H130 V130 H89 V96.500 H41 V130 H0 Z" /></clipPath>
         <radialGradient id="floor"><stop offset="0" stopColor="#1c0d16" stopOpacity="0.4" /><stop offset="1" stopColor="#1c0d16" stopOpacity="0" /></radialGradient>
-        <clipPath id="worn-tucked"><path d="M-5 0 H105 V93 H74 V90 H26 V93 H-5 Z" /></clipPath>
       </defs>
     </svg>
   );
@@ -176,8 +161,8 @@ export function GarmentDefs() {
 
 interface Shown { kind: Kind; color: Color; hex?: string | null; pattern?: Pattern; name?: string }
 
-/** One garment in its 100 by 120 box. `worn` leaves the neck see-through and opens coats, for layering. */
-export function Drawing({ kind, color, hex, pattern = "plain", name = "", worn = false }: Shown & { worn?: boolean }) {
+/** One garment laid flat in its 100 by 120 box. */
+function Drawing({ kind, color, hex, pattern = "plain", name = "" }: Shown) {
   const { side, body, inside } = DRAWINGS[kind];
   const fill = hex ?? COLORS[color].hex;
   const dark = isDark(fill);
@@ -186,18 +171,17 @@ export function Drawing({ kind, color, hex, pattern = "plain", name = "", worn =
   const print = pattern !== "plain" && `url(#p-${pattern}-${tone})`;
   const sleeve = side && <><path d={side} fill={fill} {...edge} />{print && pattern !== "graphic" && <path d={side} fill={print} />}</>;
   const rollNeck = isHighNeck({ kind, name });
-  const open = worn && OPEN.includes(kind);
   return (
-    <g clipPath={open ? "url(#worn-open)" : undefined}>
+    <g>
       {sleeve}
       {sleeve && <g transform="matrix(-1 0 0 1 100 0)">{sleeve}</g>}
-      {inside && !worn && <path d={inside} fill={fill} />}
+      {inside && <path d={inside} fill={fill} />}
       <path d={body} fill={fill} {...edge} />
       {print && <path d={body} fill={print} />}
       {kind === "accessory" && <path d="M34 48 V34 C34 14 66 14 66 34 V48" fill="none" stroke={fill} strokeWidth="4" />}
       {kind === "sneakers" && <path d="M7.5 80 L92 80 L92 88 L8 88 Z" fill="#fff" fillOpacity="0.85" />}
       {/* Folds, seams and weave, from scripts/cloth.py. */}
-      <image href={`/cloth/${kind}.webp`} width="100" height="120" clipPath={worn && inside ? `url(#cloth-${kind})` : undefined} />
+      <image href={`/cloth/${kind}.webp`} width="100" height="120" />
       {rollNeck && (
         <>
           <path d="M36 24 C36.500 17 37.500 12 39 8.500 C45 6 55 6 61 8.500 C62.500 12 63.500 17 64 24 C58 30.500 42 30.500 36 24 Z" fill={fill} {...edge} />
@@ -206,52 +190,12 @@ export function Drawing({ kind, color, hex, pattern = "plain", name = "", worn =
           <path d="M43 12 V25 M50 12.500 V26.500 M57 12 V25" fill="none" stroke="#000" strokeOpacity="0.1" strokeWidth="0.7" />
         </>
       )}
-      {open && <path clipPath={`url(#cloth-${kind})`} d="M36 0 C40 30 43 60 40 125 M64 0 C60 30 57 60 60 125" fill="none" stroke="#000" strokeOpacity="0.3" strokeWidth="1.2" />}
     </g>
   );
 }
 
-/** Shoes seen from the front, as they look on someone standing. The ankle is at the origin. */
-const FRONTS: Partial<Record<Kind, { upper: string; line: string; sole: string; soleFill?: string }>> = {
-  sneakers: {
-    upper: "M-5 -5 H5 C5.500 1 7.800 6 7.800 11 C7.800 15 5 17 0 17 C-5 17 -7.800 15 -7.800 11 C-7.800 6 -5.500 1 -5 -5 Z",
-    line: "M-5.800 10.500 C-4 7.500 4 7.500 5.800 10.500 M-3 -0.500 H3 M-3.300 2 H3.300 M-3.600 4.500 H3.600",
-    sole: "M-7.900 11.500 C-7 15 -4 15.700 0 15.700 C4 15.700 7 15 7.900 11.500 L7.900 14 C7.500 17.500 4 18.600 0 18.600 C-4 18.600 -7.500 17.500 -7.900 14 Z", soleFill: "#f4f4f1",
-  },
-  shoes: {
-    upper: "M-4.500 -5 H4.500 C5 2 6.800 7 6.600 11.500 C6.300 16 3.500 18 0 18 C-3.500 18 -6.300 16 -6.600 11.500 C-6.800 7 -5 2 -4.500 -5 Z",
-    line: "M-5.600 8.500 C-3 11 3 11 5.600 8.500 M-2.500 1 H2.500 M-2.800 3.300 H2.800 M-2.800 5.600 H2.800",
-    sole: "M-6.700 12 C-6.200 16.300 -3.500 17.600 0 17.600 C3.500 17.600 6.200 16.300 6.700 12 L6.800 13.500 C6.300 17.800 3.500 19.300 0 19.300 C-3.500 19.300 -6.300 17.800 -6.800 13.500 Z",
-  },
-  boots: {
-    upper: "M-6.500 -12 H6.500 C6.500 -2 7.600 6 7.300 11.500 C7 16 4 18 0 18 C-4 18 -7 16 -7.300 11.500 C-7.600 6 -6.500 -2 -6.500 -12 Z",
-    line: "M-6.300 3 C-3 6.500 3 6.500 6.300 3 M-5 -12 L-4 1 M5 -12 L4 1",
-    sole: "M-7.400 12 C-6.800 16.300 -4 17.600 0 17.600 C4 17.600 6.800 16.300 7.400 12 L7.600 13.800 C7 18.300 4 19.800 0 19.800 C-4 19.800 -7 18.300 -7.600 13.800 Z",
-  },
-  sandals: {
-    upper: "M-6.500 1 C-3 -1.500 3 -1.500 6.500 1 L6.500 4 C3 1.500 -3 1.500 -6.500 4 Z M-7 9 C-3 6 3 6 7 9 L7.200 13 C3 10 -3 10 -7.200 13 Z", line: "",
-    sole: "M-6 -2 C-7.500 4 -8 12 -6 16 C-4 19 4 19 6 16 C8 12 7.500 4 6 -2 C3 -4 -3 -4 -6 -2 Z", soleFill: "#c9ad86",
-  },
-};
-
-export function Front({ kind, color, hex }: Shown) {
-  const front = FRONTS[kind];
-  if (!front) return null;
-  const fill = hex ?? COLORS[color].hex;
-  const sole = <path d={front.sole} fill={front.soleFill ?? "#1d1a1c"} stroke="#000" strokeOpacity="0.18" strokeWidth="0.3" />;
-  return (
-    <>
-      {kind === "sandals" && sole}
-      <path d={front.upper} fill={fill} stroke="#000" strokeOpacity="0.2" strokeWidth="0.35" />
-      <path d={front.upper} fill="url(#shoe-light)" />
-      <path d={front.line} fill="none" stroke={isDark(fill) ? "#fff" : "#000"} strokeOpacity="0.3" strokeWidth="0.55" strokeLinecap="round" />
-      {kind !== "sandals" && sole}
-    </>
-  );
-}
-
-/** A garment's own picture, or a drawing of it when there is none or it no longer loads. */
-/** `decorative` is for pictures with the name written beside them. */
+/** A garment's own picture, or a drawing of it when there is none or it no longer loads.
+ * `decorative` is for pictures with the name written beside them. */
 export function GarmentArt({ imageUrl, decorative, name, ...shown }: Shown & { imageUrl?: string | null; decorative?: boolean }) {
   const label = decorative ? "" : name ?? KINDS[shown.kind].label;
   const drawing = (

@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { SAMPLE } from "@/lib/sample";
 import { KINDS, slotOf, type Color, type Kind, type Piece } from "@/lib/wardrobe";
 import { headline, takeAlong } from "./brief";
-import { explain, GOOD_ENOUGH, likeness, rankOutfits, suggest, targetWarmth, TOO_ALIKE } from "./engine";
+import { explain, GOOD_ENOUGH, likeness, rankOutfits, suggest, surprises, targetWarmth, TOO_ALIKE } from "./engine";
 import { findGaps, taste } from "./gaps";
 import { learn, type Turned } from "./learn";
 import { occasionFor } from "./occasion";
@@ -245,5 +245,35 @@ describe("forecast", () => {
       },
     });
     expect([...days]).toEqual([["2026-12-28", { highC: 10, lowC: 0, rainChance: 0, snow: false, windKmh: 0, uv: 0, dressForC: 7 }]]);
+  });
+});
+
+describe("cold feet", () => {
+  const sandals: Piece = { id: "sandals", name: "Leather sandals", kind: "sandals", color: "brown", ...KINDS.sandals, waterproof: false };
+  const barefoot = [...wardrobe.filter((p) => slotOf(p) !== "shoes"), sandals];
+  const worn = (ctx: { tempC: number; rain: boolean }) => suggest(barefoot, { ...ctx, formality: 2 }).map((o) => o.pieces.some((p) => p.kind === "sandals"));
+
+  it("would rather suggest no shoes than sandals in the cold or rain", () => {
+    expect(worn({ tempC: 4, rain: false })).toEqual([false, false]);
+    expect(worn({ tempC: 22, rain: true })).toEqual([false, false]);
+    expect(worn({ tempC: 26, rain: false })).toEqual([true, true]);
+  });
+});
+
+describe("a surprise", () => {
+  it("lands only on outfits that suit the day, and never on the two already shown", () => {
+    for (const ctx of [{ tempC: 0, rain: false, formality: 3 }, { tempC: 12, rain: true, formality: 2 }, { tempC: 28, rain: false, formality: 1 }]) {
+      const offered = suggest(wardrobe, ctx);
+      const found = surprises(wardrobe, ctx, [], offered);
+      const key = (o: { pieces: Piece[] }) => o.pieces.map((p) => p.id).sort().join();
+      expect(found.length).toBeGreaterThan(1);
+      expect(new Set(found.map(key)).size).toBe(found.length);
+      const best = rankOutfits(wardrobe, ctx)[0].score;
+      for (const o of found) {
+        expect(offered.map(key)).not.toContain(key(o));
+        expect(o.score).toBeGreaterThanOrEqual(best - 5);
+        if (ctx.tempC < 10) expect(o.pieces.map((p) => p.kind)).not.toEqual(expect.arrayContaining(["shorts"]));
+      }
+    }
   });
 });

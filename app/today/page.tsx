@@ -1,7 +1,9 @@
 import Link from "next/link";
 import { chooseOutfit, clearOutfit, turnDown } from "../actions";
+import { after } from "next/server";
 import { ActionButton, CityForm, NotForMe, TimezoneSync } from "@/components/client";
 import { Look } from "@/components/look";
+import { Spin } from "@/components/spin";
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
 import { requireUser } from "@/lib/auth";
@@ -11,13 +13,14 @@ import { addDays, daysBetween, format, today } from "@/lib/dates";
 import { canUseAi, googleConfigured, picturesOn } from "@/lib/env";
 import { lookKey, lookUrl, readyLooks } from "@/lib/look";
 import { eventsOn, googleConnected, GoogleAccessError } from "@/lib/google";
-import { explain, GOOD_ENOUGH, suggest, type DayContext } from "@/lib/stylist/engine";
+import { explain, GOOD_ENOUGH, suggest, surprises, type DayContext } from "@/lib/stylist/engine";
 import { RUNS_SHIFT } from "@/lib/person";
 import { headline, planOf, skyOf, takeAlong } from "@/lib/stylist/brief";
 import { choose, type Chosen } from "@/lib/stylist/choose";
 import { learn } from "@/lib/stylist/learn";
 import { occasionFor, type CalendarEvent } from "@/lib/stylist/occasion";
 import { getForecast } from "@/lib/stylist/weather";
+import { matchShades } from "@/lib/shade";
 import { understand } from "@/lib/understand";
 import { slotOf } from "@/lib/wardrobe";
 
@@ -76,7 +79,9 @@ export default async function Today() {
     return take.length > 0 && <p>Take {new Intl.ListFormat("en").format(take)}.</p>;
   };
 
+  const long = profile.shopFor === "women";
   const ai = canUseAi(user) && !example;
+  after(() => matchShades(user.id, owned));
   /** The realistic picture of each outfit, if it has been made before. */
   const pictures = async (outfits: Garment[][]) => {
     if (!ai || !picturesOn()) return outfits.map(() => undefined);
@@ -103,13 +108,17 @@ export default async function Today() {
     }
     const outfits = options.map((o) => o.pieces.map((p) => known.get(p.id)!));
     const real = await pictures(outfits);
-    const barefoot = !wardrobe.some((g) => g.everyday && slotOf(g) === "shoes");
+    const pairs = wardrobe.filter((g) => g.everyday && slotOf(g) === "shoes");
+    const barefoot = !options.some((o) => o.pieces.some((p) => slotOf(p) === "shoes"));
+    const surprise = surprises(wardrobe, ctx, history, options).map((o) => o.pieces.map((p) => p.id));
+    const closet = wardrobe.filter((g) => g.everyday && !["accessory", "special"].includes(slotOf(g)))
+      .map(({ id, name, kind, color, hex, accent, pattern, warmth, formality, waterproof }) => ({ id, name, kind, color, hex, accent, pattern, warmth, formality, waterproof }));
     return (
       <>
-        {barefoot && <p className="note">You have no everyday shoes saved, so these outfits have none. <Link href="/wardrobe/basics">Tick a pair you own</Link></p>}
+        {barefoot && <p className="note">{pairs.length ? "Your only shoes here are sandals, and it is no day for them." : "You have no everyday shoes saved, so these outfits have none."} <Link href="/wardrobe/basics">Tick a pair you own</Link></p>}
         <div className="looks">
           {options.map((o, i) => (
-            <Look key={o.pieces.map((p) => p.id).join()} title={i ? "Or something different" : "Best for today"} garments={outfits[i]} real={real[i]} actions={
+            <Look key={o.pieces.map((p) => p.id).join()} title={i ? "Or something different" : "Best for today"} garments={outfits[i]} long={long} real={real[i]} actions={
               <>
                 <ActionButton action={chooseOutfit.bind(null, day, o.pieces.map((p) => p.id))}>Wear this</ActionButton>
                 <NotForMe pieces={o.pieces.map(({ id, name }) => ({ id, name }))} action={turnDown.bind(null, day, occasion.key, o.pieces.map((p) => p.id))} />
@@ -123,6 +132,7 @@ export default async function Today() {
             </Look>
           ))}
         </div>
+        {surprise.length > 1 && <div className="chance"><p>Neither? Let your wardrobe decide. It only lands on what suits today.</p><Spin outfits={surprise} closet={closet} day={day} long={long} /></div>}
       </>
     );
   }
@@ -146,7 +156,7 @@ export default async function Today() {
 
         {chosen.length > 0 ? (
           <div className="looks">
-            <Look title="You're wearing" garments={chosen} real={worn} actions={<ActionButton className="button quiet" action={clearOutfit.bind(null, day)}>Choose something else</ActionButton>}>
+            <Look title="You're wearing" garments={chosen} long={long} real={worn} actions={<ActionButton className="button quiet" action={clearOutfit.bind(null, day)}>Choose something else</ActionButton>}>
               {tips(chosen)}
             </Look>
           </div>

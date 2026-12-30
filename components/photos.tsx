@@ -2,11 +2,73 @@
 
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { useEffect, useRef, useSyncExternalStore } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { photoRun, type Ask } from "@/lib/photo-run";
 
 const useRun = () => useSyncExternalStore(photoRun.subscribe, photoRun.snapshot, photoRun.blank);
 const count = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
+
+const PHOTO = /\.(jpe?g|png|webp|hei[cf])$/i;
+
+/** Every photo in what was dropped, looking inside folders too. */
+async function photosIn(drop: DataTransfer): Promise<File[]> {
+  // Both lists empty themselves as soon as this event is over, so they are read before any waiting.
+  const entries = [...drop.items].map((i) => i.webkitGetAsEntry?.()).filter((e) => e != null);
+  const loose = [...drop.files];
+  if (!entries.some((e) => e.isDirectory)) return loose.filter((f) => f.type.startsWith("image/") || PHOTO.test(f.name));
+  const found: File[] = [];
+  const open = async (entry: FileSystemEntry): Promise<void> => {
+    if (entry.name.startsWith(".")) return;
+    if (entry.isFile) {
+      if (PHOTO.test(entry.name)) await new Promise<void>((done) => (entry as FileSystemFileEntry).file((f) => { found.push(f); done(); }, () => done()));
+      return;
+    }
+    const reader = (entry as FileSystemDirectoryEntry).createReader();
+    // A folder is handed over a hundred files at a time.
+    for (;;) {
+      const some = await new Promise<FileSystemEntry[]>((done) => reader.readEntries(done, () => done([])));
+      if (!some.length) return;
+      for (const e of some) await open(e);
+    }
+  };
+  for (const e of entries) await open(e);
+  return found;
+}
+
+/** Lets photos be dropped anywhere on the page. A near miss would otherwise make the browser leave to show the photo. */
+function useDrop(active: boolean, take: (files: File[]) => void) {
+  const [over, setOver] = useState(false);
+  const [empty, setEmpty] = useState(false);
+  const latest = useRef({ active, take });
+  useEffect(() => { latest.current = { active, take }; });
+  useEffect(() => {
+    const files = (e: DragEvent) => Boolean(e.dataTransfer?.types.includes("Files"));
+    let leaving: ReturnType<typeof setTimeout>;
+    const drag = (e: DragEvent) => {
+      if (!files(e)) return;
+      e.preventDefault();
+      e.dataTransfer!.dropEffect = latest.current.active ? "copy" : "none";
+      setOver(latest.current.active);
+      // Sent several times a second while files are held over the page, so silence means they have gone.
+      clearTimeout(leaving);
+      leaving = setTimeout(() => setOver(false), 500);
+    };
+    const drop = async (e: DragEvent) => {
+      if (!files(e)) return;
+      e.preventDefault();
+      clearTimeout(leaving);
+      setOver(false);
+      if (!latest.current.active) return;
+      const photos = await photosIn(e.dataTransfer!);
+      setEmpty(!photos.length);
+      if (photos.length) latest.current.take(photos);
+    };
+    window.addEventListener("dragover", drag);
+    window.addEventListener("drop", drop);
+    return () => { clearTimeout(leaving); window.removeEventListener("dragover", drag); window.removeEventListener("drop", drop); };
+  }, []);
+  return { over, empty };
+}
 
 export function PhotoImport({ disabled, account }: { disabled: boolean; account: string }) {
   const run = useRun();
@@ -16,10 +78,11 @@ export function PhotoImport({ disabled, account }: { disabled: boolean; account:
   const notes = [
     repeats > 0 && `Skipped ${count(repeats, "repeat")}.`,
     before > 0 && `${before === total ? "All of them were" : `${before} ${before === 1 ? "was" : "were"}`} already read on an earlier visit.`,
-    unread > 0 && `${unread} could not be read.`,
+    unread > 0 && `${unread} could not be read. If ${unread === 1 ? "it ends" : "they end"} in .heic, export ${unread === 1 ? "it" : "them"} as JPEG first, or open DressUp in Safari.`,
   ].filter(Boolean).join(" ");
+  const { over, empty } = useDrop(!disabled && !working, (files) => photoRun.start(files, account));
   return (
-    <div className="stack">
+    <div className={working ? "stack" : "stack dropzone"} data-over={over ? "" : undefined}>
       {working && <progress max={total} value={done} aria-label="Photos read" />}
       {(working || total > 0) && (
         <p role="status">
@@ -30,6 +93,7 @@ export function PhotoImport({ disabled, account }: { disabled: boolean; account:
       )}
       {finds.length > 0 && <div className="finds">{finds.map((c, i) => <img key={i} src={c} alt="" />)}</div>}
       {error && <p className="error" role="alert">{error}</p>}
+      {empty && !working && <p className="error" role="alert">There were no photos in that. DressUp reads JPEG, PNG and WebP pictures.</p>}
       {asks[0] && <WhoIsYou key={asks[0].id} ask={asks[0]} left={asks.length} />}
       <div className="row">
         {working ? <button type="button" className="button quiet" onClick={() => photoRun.stop()}>Stop</button> : (
@@ -41,6 +105,7 @@ export function PhotoImport({ disabled, account }: { disabled: boolean; account:
                 onChange={(e) => { const files = [...(e.target.files ?? [])]; e.target.value = ""; photoRun.start(files, account); }}
               />
             </label>
+            <span className="droptext">{over ? "Let go to add them" : "or drop photos or a folder here"}</span>
             {before > 0 && <button type="button" className="link" onClick={() => photoRun.repeat()}>Read them all again</button>}
           </>
         )}

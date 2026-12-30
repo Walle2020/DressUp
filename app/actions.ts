@@ -166,7 +166,8 @@ export async function saveGarment(_: FormState, form: FormData): Promise<FormSta
   const everyday = form.get("everyday") === "on";
   // A new color replaces the exact shade that was worked out for the old one.
   const hex = sql<string>`case when ${garment.color} = ${color} and ${garment.hex} is not null then ${garment.hex} else ${COLORS[color].hex} end`;
-  if (id) await db.update(garment).set({ ...values, everyday, hex }).where(and(eq(garment.id, id), eq(garment.userId, user.id)));
+  const accent = sql<string>`case when ${garment.color} = ${color} then ${garment.accent} else '' end`;
+  if (id) await db.update(garment).set({ ...values, everyday, hex, accent }).where(and(eq(garment.id, id), eq(garment.userId, user.id)));
   else await db.insert(garment).values({ id: randomUUID(), userId: user.id, source: "manual", status: "owned", ...values, everyday: everyday && !isSportShoe(values), hex: COLORS[color].hex });
   refresh();
   redirect("/wardrobe");

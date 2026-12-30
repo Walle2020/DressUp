@@ -55,7 +55,7 @@ export async function choose(userId: string, garments: Garment[], ctx: DayContex
   const db = await getDb();
   const facts = garments.map((g) => [g.id, g.kind, g.color, g.formality, g.warmth, g.everyday, g.pattern, g.waterproof]).sort();
   // Small changes in the forecast should not swap the outfit someone has already seen.
-  const situation = createHash("sha256").update(JSON.stringify(["2", plan, ctx.rain, ctx.snow ?? false, Math.round(ctx.tempC / 4), Math.round(ctx.formality * 2), verdicts, facts])).digest("hex").slice(0, 32);
+  const situation = createHash("sha256").update(JSON.stringify(["3", plan, ctx.rain, ctx.snow ?? false, Math.round(ctx.tempC / 4), Math.round(ctx.formality * 2), verdicts, facts])).digest("hex").slice(0, 32);
   const [saved] = await db.select().from(pick).where(and(eq(pick.userId, userId), eq(pick.day, day)));
   const byId = new Map(garments.map((g) => [g.id, g]));
   if (saved?.situation === situation) {

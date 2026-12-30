@@ -64,6 +64,13 @@
       "when": 1798591593588,
       "tag": "0008_outfit_pictures",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1798594431964,
+      "tag": "0009_print_colors",
+      "breakpoints": true
     }
   ]
 }
