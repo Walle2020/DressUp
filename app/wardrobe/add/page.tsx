@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { GoogleButton, ReceiptImport } from "@/components/client";
+import { GoogleButton, MicrosoftButton, ReceiptImport } from "@/components/client";
 import { SignInWays } from "@/components/sign-in";
 import { AccessNote, ConnectionResult } from "@/components/connection";
 import { GarmentArt } from "@/components/garment-art";
@@ -10,9 +10,10 @@ import { requireUser } from "@/lib/auth";
 import { basicsFor } from "@/lib/basics";
 import { composioConfigured } from "@/lib/composio";
 import { getGarments, getProfile } from "@/lib/data";
-import { canUseAi, googleConfigured, mailer, missingGoogle } from "@/lib/env";
+import { canUseAi, googleConfigured, mailer, microsoftConfigured, missingGoogle } from "@/lib/env";
 import { isAppleMail } from "@/lib/orders";
-import { googleConnected, hasGoogle } from "@/lib/google";
+import { hasGoogle } from "@/lib/google";
+import { mailboxes } from "@/lib/mailboxes";
 import { Hue } from "@/components/hue";
 import { spoken } from "@/lib/stylist/remarks";
 import { COLORS } from "@/lib/wardrobe";
@@ -25,9 +26,10 @@ export default async function Add({ searchParams }: { searchParams: Promise<{ go
   const composio = composioConfigured();
   const ai = canUseAi(user);
   const guest = Boolean(user.isAnonymous);
-  const [connected, member, garments, { mailAuto, mailCheckedAt, timezone, shopFor }] = await Promise.all([
-    googleConfigured && !guest && googleConnected("gmail"), !guest && hasGoogle(user.id), getGarments(user.id), getProfile(user.id),
+  const [boxes, member, garments, { mailAuto, mailCheckedAt, timezone, shopFor }] = await Promise.all([
+    guest ? Promise.resolve([]) : mailboxes(user.id), !guest && hasGoogle(user.id), getGarments(user.id), getProfile(user.id),
   ]);
+  const connected = boxes.length > 0;
   const found = garments.filter((g) => g.status === "review");
   const newest = found.at(-1);
   const first = !garments.some((g) => g.status === "owned" && g.source !== "sample");
@@ -35,22 +37,23 @@ export default async function Add({ searchParams }: { searchParams: Promise<{ go
   // The layout starts the first check by itself.
   const starting = connected && ai && mailAuto && !mailCheckedAt;
   // Read, and empty: many people order with another address, or buy in shops.
-  const nothing = Boolean(connected && mailCheckedAt) && !garments.some((g) => g.source === "gmail");
+  const nothing = Boolean(connected && mailCheckedAt) && !garments.some((g) => g.source === "gmail" || g.source === "receipt");
   const basics = basicsFor(shopFor).map(([, items]) => items);
   const peek = [basics[0][0], basics[1][0], basics[2][0], basics[0][5]].filter((b) => b);
   const apple = !guest && isAppleMail(user.email);
   const icloud = (main: boolean) => ai && !guest && <ICloudStep email={user.email} main={main} seed={Math.random()} />;
-  // Someone with neither Gmail nor iCloud starts with photos.
-  const elsewhere = !guest && !member && !apple;
+  const hotmail = microsoftConfigured && !guest && !boxes.includes("outlook") && <MicrosoftButton mode="connect" quiet>My receipts are in Hotmail or Outlook</MicrosoftButton>;
+  // Someone whose email DressUp cannot read starts with photos.
+  const elsewhere = !guest && !member && !apple && !connected;
   const orders = (
     <li key="orders">
       <h2>Your order emails</h2>
       {guest ? (
         <>
           <p>Sign in, and DressUp finds the clothes in your order emails.</p>
-          <SignInWays google={googleConfigured} composio={composio} email={mailer.ready} ask="Where do they go?" />
+          <SignInWays google={googleConfigured} microsoft={microsoftConfigured} composio={composio} email={mailer.ready} ask="Where do they go?" />
         </>
-      ) : connected ? <><MailStep checked={checked} starting={starting} composio={composio} nothing={nothing} seed={Math.random()} />{icloud(nothing)}</>
+      ) : connected ? <><MailStep checked={checked} starting={starting} composio={composio} nothing={nothing} seed={Math.random()} />{icloud(nothing)}{hotmail && <div>{hotmail}</div>}</>
         : (
           <>
             <p>DressUp reads three years of orders and returns, and keeps the clothes, not the emails.{!apple && googleConfigured && !composio && " If Google shows a box beside Gmail, tick it."}</p>
@@ -58,6 +61,7 @@ export default async function Add({ searchParams }: { searchParams: Promise<{ go
             {googleConfigured ? <GoogleButton mode="connect" composio={composio} quiet={apple}>Connect Gmail</GoogleButton> : !ai && <NoGoogle />}
             {composio && googleConfigured && <AccessNote app="Gmail" />}
             {!apple && icloud(false)}
+            {hotmail && <div>{hotmail}</div>}
           </>
         )}
     </li>

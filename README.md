@@ -46,6 +46,19 @@ Signing in asks for Gmail in the same step, and the scan starts as soon as the p
 
 While the consent screen is in Testing, only listed test users can connect, and Google asks them to reconnect every seven days. Opening Gmail access to the public requires Google's restricted-scope review, which includes a security assessment.
 
+## Connect Hotmail and Outlook
+
+Off until these two settings exist. It covers personal addresses such as hotmail.com, outlook.com, live.com and msn.com, not work or school accounts.
+
+1. You need a Microsoft Entra directory. If you have none, a free [Azure account](https://azure.microsoft.com/free) creates one; nothing in it has to be paid for.
+2. In the [Entra admin center](https://entra.microsoft.com), open **Entra ID > App registrations > New registration**. Call it DressUp and, under **Supported account types**, choose **Personal accounts only**.
+3. Under **Redirect URI**, choose **Web** and enter `https://YOUR-DOMAIN/api/auth/callback/microsoft`. Add `http://localhost:3000/api/auth/callback/microsoft` later for local use.
+4. Copy the **Application (client) ID** into `MICROSOFT_CLIENT_ID`.
+5. Under **Certificates & secrets**, create a client secret and copy its **Value**, not its ID, into `MICROSOFT_CLIENT_SECRET`. It is shown once and expires after at most two years, so note the date.
+6. Under **API permissions**, add **Microsoft Graph > Delegated > Mail.Read**, then redeploy.
+
+Signing in asks to read mail in the same step. Mail is read through Microsoft Graph (`lib/outlook.ts`): subjects first, then only orders and returns. A Microsoft account can be made with any address, so only addresses Microsoft hands out are accepted (`lib/microsoft-account.ts`).
+
 ## Sign in without Google
 
 People with iCloud, Outlook or any other address can sign in with a six-digit code sent by email. "Another email" appears beside Gmail and iCloud Mail once this is set up.

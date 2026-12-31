@@ -10,8 +10,8 @@ import { Nav } from "@/components/nav";
 import { currentUser } from "@/lib/auth";
 import { composioConfigured } from "@/lib/composio";
 import { getProfile, hasClothes } from "@/lib/data";
-import { canUseAi, googleConfigured } from "@/lib/env";
-import { googleConnected } from "@/lib/google";
+import { canUseAi } from "@/lib/env";
+import { mailboxes } from "@/lib/mailboxes";
 import { isDue } from "@/lib/mail";
 import "./globals.css";
 
@@ -23,8 +23,8 @@ export const dynamic = "force-dynamic";
 
 /** Cheapest questions first: this runs on every page. */
 async function mailDue(user: Awaited<ReturnType<typeof currentUser>>) {
-  if (!user || user.isAnonymous || !googleConfigured || !canUseAi(user)) return false;
-  return isDue(await getProfile(user.id)) && (await googleConnected("gmail"));
+  if (!user || user.isAnonymous || !canUseAi(user)) return false;
+  return isDue(await getProfile(user.id)) && (await mailboxes(user.id)).length > 0;
 }
 
 export default async function Layout({ children }: { children: ReactNode }) {

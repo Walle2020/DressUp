@@ -3,10 +3,10 @@
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore, useTransition, type ReactNode } from "react";
-import { GoogleButton } from "@/components/client";
+import { GoogleButton, MicrosoftButton } from "@/components/client";
 import { HueAtWork, Working } from "@/components/working";
 import { inFront } from "@/lib/in-front";
-import type { ImportResult } from "@/lib/mail";
+import type { ImportResult, MailApp } from "@/lib/mail";
 import { appPassword, isAppleMail, MAIL_BATCH, type MailRef } from "@/lib/orders";
 
 const CHECK_NOW = "dressup:check-mail";
@@ -24,7 +24,7 @@ const ask = async (body: object): Promise<ImportResult> => {
 };
 const items = (n: number) => `${n} ${n === 1 ? "item" : "items"}`;
 
-type Outcome = { asked: boolean; icloud?: boolean; stopped?: boolean; error?: string; reconnect?: boolean } & Totals;
+type Outcome = { asked: boolean; icloud?: boolean; stopped?: boolean; error?: string; reconnect?: MailApp } & Totals;
 type State = { progress?: Totals & { icloud?: boolean; of?: number }; result?: Outcome };
 
 /** Shared by the bar in the layout and the page for building a wardrobe. */
@@ -82,6 +82,10 @@ async function scanICloud(email: string, password: string, refresh: () => void):
   else await work();
 }
 
+const Reconnect = ({ app, composio }: { app: MailApp; composio: boolean }) => app === "outlook"
+  ? <MicrosoftButton mode="connect">Connect Hotmail or Outlook</MicrosoftButton>
+  : <GoogleButton mode="connect" composio={composio}>Connect Gmail</GoogleButton>;
+
 /** Lives in the layout, so a check keeps going while someone moves around the site. */
 export function MailCheck({ due, composio }: { due: boolean; composio: boolean }) {
   const router = useRouter();
@@ -95,7 +99,7 @@ export function MailCheck({ due, composio }: { due: boolean; composio: boolean }
       const t: Totals = { checked: 0, found: 0, returned: 0, failed: 0 };
       update({ progress: { ...t } });
       let next: string | undefined;
-      let error: { error: string; reconnect?: boolean } | undefined;
+      let error: { error: string; reconnect?: MailApp } | undefined;
       try {
         for (let pages = 0; pages < MAX_PAGES; pages++) {
           const page = await ask({ next, failed: t.failed > 0 });
@@ -169,7 +173,7 @@ export function MailCheck({ due, composio }: { due: boolean; composio: boolean }
         {error && ` ${error}`}
       </p>
       <span className="row">
-        {reconnect && <GoogleButton mode="connect" composio={composio}>Connect Gmail</GoogleButton>}
+        {reconnect && <Reconnect app={reconnect} composio={composio} />}
         {news && <Link className="link" href="/wardrobe/review">Review</Link>}
         <button type="button" className="link" onClick={() => update({})}>Close</button>
       </span>
@@ -200,7 +204,7 @@ export function MailStep({ checked, starting, composio, nothing, seed }: { check
     return (
       <>
         <p className="error" role="alert">{result.found > 0 && `Found ${items(result.found)}, then stopped. `}{result.error}</p>
-        {result.reconnect ? <GoogleButton mode="connect" composio={composio}>Connect Gmail</GoogleButton> : <button type="button" className="button quiet" onClick={checkNow}>Try again</button>}
+        {result.reconnect ? <Reconnect app={result.reconnect} composio={composio} /> : <button type="button" className="button quiet" onClick={checkNow}>Try again</button>}
       </>
     );
   }

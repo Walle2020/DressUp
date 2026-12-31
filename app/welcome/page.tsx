@@ -9,7 +9,7 @@ import { SignIn } from "@/components/sign-in";
 import { currentUser } from "@/lib/auth";
 import { composioConfigured } from "@/lib/composio";
 import { getGarments, hasWardrobe } from "@/lib/data";
-import { googleConfigured, mailer, missingSetup } from "@/lib/env";
+import { googleConfigured, mailer, microsoftConfigured, missingSetup } from "@/lib/env";
 import { googleConnected, hasGoogle } from "@/lib/google";
 import { SAMPLE } from "@/lib/sample";
 import { signInError } from "@/lib/sign-in-error";
@@ -26,7 +26,8 @@ const DAYS = [
   { sky: "warm", day: "Saturday", brief: "74° and clear, a day off", pieces: ["Olive linen shirt", "Navy shorts", "White sneakers"] },
 ];
 
-export default async function Welcome({ searchParams }: { searchParams: Promise<{ error?: string | string[] }> }) {
+export default async function Welcome({ searchParams }: { searchParams: Promise<{ error?: string | string[]; from?: string | string[] }> }) {
+  const { error, from } = await searchParams;
   const missing = missingSetup();
   const user = missing.length ? null : await currentUser();
   if (user && (await hasWardrobe(user.id))) redirect("/today");
@@ -34,13 +35,13 @@ export default async function Welcome({ searchParams }: { searchParams: Promise<
   const found = member ? (await getGarments(member.id)).filter((g) => g.status === "review").length : 0;
   // Someone signed in without Gmail goes through Google again, which is where they allow it.
   const ready = member && (found > 0 || !googleConfigured || !(await hasGoogle(member.id)) || (await googleConnected("gmail")));
-  const failed = missing.length ? null : await signInError((await searchParams).error);
+  const failed = missing.length ? null : await signInError(error, from === "microsoft" ? "Microsoft" : "Google");
   const start = missing.length ? (
     <p>One step left to set up this site: in the Vercel project settings, add {missing.map((m, i) => <span key={m}>{i > 0 && " and "}<code>{m}</code></span>)}, then redeploy.</p>
   ) : (
     <div>
       {ready ? <Link className="button" href={found ? "/wardrobe/review" : "/wardrobe/add"}>{found ? `See the ${found} ${found === 1 ? "piece" : "pieces"} found so far` : "Build my wardrobe"}</Link>
-        : <SignIn google={googleConfigured} composio={composioConfigured()} email={mailer.ready && !member} guest={Boolean(user)} example={!member} />}
+        : <SignIn google={googleConfigured} microsoft={microsoftConfigured} composio={composioConfigured()} email={mailer.ready && !member} guest={Boolean(user)} example={!member} />}
       {member && <p className="small">Signed in as {member.email}. <SignOut className="link" /></p>}
     </div>
   );
@@ -61,7 +62,7 @@ export default async function Welcome({ searchParams }: { searchParams: Promise<
       <section className="act wide">
         <div>
           <h2>Your wardrobe, catalogued</h2>
-          <p>Connect Gmail and choose some photos. DressUp reads three years of orders, spots what you wear in pictures, and sorts it all by type, color, style and season.</p>
+          <p>Connect your email and choose some photos. DressUp reads three years of orders, spots what you wear in pictures, and sorts it all by type, color, style and season.</p>
         </div>
         <ul className="orders" aria-label="For example">
           {ORDERS.map(({ shop, line, piece }) => (

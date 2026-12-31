@@ -48,6 +48,27 @@ export function CityForm() {
   );
 }
 
+/** Signs in or connects someone whose mail is with Microsoft. One yes covers both, and reading starts by itself. */
+export function MicrosoftButton({ mode, quiet = false, children }: { mode: "sign-in" | "connect"; quiet?: boolean; children: ReactNode }) {
+  const [error, setError] = useState<string>();
+  const [pending, start] = useTransition();
+  const go = () => start(async () => {
+    const landing = window.location.pathname === "/welcome";
+    const options = {
+      provider: "microsoft" as const, callbackURL: landing ? "/today" : "/wardrobe/add",
+      errorCallbackURL: mode === "connect" ? "/wardrobe/add?google=microsoft" : "/welcome?from=microsoft",
+    };
+    const { error } = mode === "sign-in" ? await authClient.signIn.social(options) : await authClient.linkSocial(options);
+    if (error) setError("Microsoft did not open. Try again.");
+  });
+  return (
+    <>
+      <button type="button" className={quiet ? "link" : "button"} onClick={go} disabled={pending} aria-busy={pending}>{children}</button>
+      {error && <p className="error" role="alert">{error}</p>}
+    </>
+  );
+}
+
 /** `composio` connects one service through Composio. Without it, Google sign-in covers both at once. */
 export function GoogleButton({ mode, composio, app = "gmail", quiet = false, children }: {
   mode: "sign-in" | "connect"; composio: boolean; app?: GoogleApp; quiet?: boolean; children: ReactNode;

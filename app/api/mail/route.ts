@@ -4,6 +4,7 @@ import { getProfile } from "@/lib/data";
 import { getDb, schema } from "@/lib/db";
 import { canUseAi } from "@/lib/env";
 import { readMail } from "@/lib/importer";
+import { mailboxes } from "@/lib/mailboxes";
 import type { ImportResult } from "@/lib/mail";
 
 const reply = (body: ImportResult, status = 200) => Response.json(body, { status });
@@ -26,7 +27,7 @@ export async function POST(request: Request) {
     return reply({ found: 0, returned: 0, checked: 0, failed: 0 });
   }
 
-  const result = await readMail(user.id, mailThrough, typeof next === "string" ? next : undefined);
+  const result = await readMail(user.id, await mailboxes(user.id), mailThrough, typeof next === "string" ? next : undefined);
   if ("error" in result) {
     // Reconnecting should start a check straight away. Any other fault waits its turn.
     if (!result.reconnect) await note({ mailCheckedAt: new Date() });

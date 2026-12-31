@@ -9,6 +9,10 @@ export const googleClient = { clientId: pasted(process.env.GOOGLE_CLIENT_ID), cl
 export const missingGoogle = ["GOOGLE_CLIENT_ID", "GOOGLE_CLIENT_SECRET"].filter((name) => !pasted(process.env[name]));
 export const googleConfigured = !missingGoogle.length;
 
+/** Signs in people with Hotmail, Outlook.com and Live addresses, and reads their order emails. Hidden without both. */
+export const microsoftClient = { clientId: pasted(process.env.MICROSOFT_CLIENT_ID), clientSecret: pasted(process.env.MICROSOFT_CLIENT_SECRET) };
+export const microsoftConfigured = Boolean(microsoftClient.clientId && microsoftClient.clientSecret);
+
 /** Sends sign-in codes. Without both settings, signing in by email is not offered. */
 const [key, from] = [pasted(process.env.RESEND_API_KEY), pasted(process.env.EMAIL_FROM)];
 export const mailer = { key, from, ready: Boolean(key && from) };

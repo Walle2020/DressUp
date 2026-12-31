@@ -11,7 +11,11 @@ import { redirect } from "next/navigation";
 import { cache } from "react";
 import { getDb, schema } from "./db";
 import { composioConfigured } from "./composio";
-import { googleClient, googleConfigured, mailer, missingSetup } from "./env";
+import { MICROSOFT_SCOPES, microsoftPerson } from "./microsoft-account";
+import { googleClient, googleConfigured, mailer, microsoftClient, microsoftConfigured, missingSetup } from "./env";
+
+/** What was allowed this time. */
+const granted = (tokens: { scopes?: string[] }) => ({ granted: tokens.scopes?.join(" ") });
 
 async function create() {
   const db = await getDb();
@@ -19,18 +23,29 @@ async function create() {
     database: drizzleAdapter(db, { provider: "pg", schema }),
     // In development a new secret per process is fine: it only signs you out on restart.
     secret: process.env.BETTER_AUTH_SECRET ?? (process.env.VERCEL ? undefined : randomBytes(32).toString("hex")),
-    socialProviders: googleConfigured
-      ? {
-          google: {
-            ...googleClient,
-            getAccountFields: (tokens) => ({ granted: tokens.scopes?.join(" ") }),
-            // With Composio, Google sign-in only says who someone is.
-            ...(composioConfigured()
-              ? { prompt: "select_account" as const }
-              : { accessType: "offline" as const, prompt: "select_account consent" as const }),
-          },
-        }
-      : {},
+    socialProviders: {
+      ...(googleConfigured && {
+        google: {
+          ...googleClient,
+          getAccountFields: granted,
+          // With Composio, Google sign-in only says who someone is.
+          ...(composioConfigured()
+            ? { prompt: "select_account" as const }
+            : { accessType: "offline" as const, prompt: "select_account consent" as const }),
+        },
+      }),
+      ...(microsoftConfigured && {
+        microsoft: {
+          ...microsoftClient,
+          // Personal accounts only: a work account's address is whatever its administrator typed.
+          tenantId: "consumers",
+          prompt: "select_account" as const,
+          disableDefaultScope: true, scope: MICROSOFT_SCOPES,
+          getUserInfo: async (tokens: { idToken?: string }) => microsoftPerson(tokens.idToken) as never,
+          getAccountFields: granted,
+        },
+      }),
+    },
     // Long enough to open DressUp now and then: signing in again can mean making another Apple password.
     session: { expiresIn: 90 * 86400 },
     // The landing page says what went wrong.
@@ -44,12 +59,16 @@ async function create() {
     databaseHooks: {
       account: {
         create: {
-          // One Google account each, so there is never a doubt about whose mail is read.
+          // One account of each kind, so there is never a doubt about whose mail is read.
           before: async (account) => {
-            if (account.providerId !== "google") return;
+            if (!["google", "microsoft"].includes(account.providerId)) return;
             const [other] = await db.select({ id: schema.account.id }).from(schema.account)
-              .where(and(eq(schema.account.userId, account.userId), eq(schema.account.providerId, "google")));
+              .where(and(eq(schema.account.userId, account.userId), eq(schema.account.providerId, account.providerId)));
             if (other) return false;
+          },
+          // A second mailbox has its own three years to read. Emails already read are skipped.
+          after: async (account) => {
+            await db.update(schema.profile).set({ mailCheckedAt: null, mailThrough: null }).where(eq(schema.profile.userId, account.userId));
           },
         },
       },

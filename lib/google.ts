@@ -1,13 +1,11 @@
 import "server-only";
-import { and, eq } from "drizzle-orm";
-import { headers } from "next/headers";
-import { currentUser, getAuth } from "./auth";
+import { currentUser } from "./auth";
 import { accountActive, ComposioError, composioConfigured, proxyGet, type GoogleApp } from "./composio";
 import { connectedAccount } from "./connections";
-import { getDb, schema } from "./db";
 import { receiptText, sentOn, type MailPart } from "./email";
 import type { CalendarEvent } from "./stylist/occasion";
 import { GOOGLE_SCOPES } from "./google-scopes";
+import { accessToken, permissions } from "./tokens";
 
 /** Google is not connected, the permission was unticked, or access has expired. */
 export class GoogleAccessError extends Error {}
@@ -15,31 +13,15 @@ export class GoogleAccessError extends Error {}
 /** The site's own Google project does not have this service switched on, which the person cannot fix. */
 export class GoogleSetupError extends Error {}
 
-const { account } = schema;
-
-async function googleAccount() {
-  const accounts = await (await getAuth()).api.listUserAccounts({ headers: await headers() });
-  return accounts.find((a) => a.providerId === "google");
-}
-
-/** A valid access token; Better Auth refreshes it when it has expired. */
 async function token(): Promise<string> {
-  try {
-    const account = await googleAccount();
-    if (account) {
-      const { accessToken } = await (await getAuth()).api.getAccessToken({ body: { accountId: account.id }, headers: await headers() });
-      if (accessToken) return accessToken;
-    }
-  } catch (error) {
-    console.error("Google token unavailable", error instanceof Error ? error.message : error);
-  }
-  throw new GoogleAccessError("Google is not connected");
+  const token = await accessToken("google");
+  if (!token) throw new GoogleAccessError("Google is not connected");
+  return token;
 }
 
 /** Whether someone signs in with Google. Those who don't are never sent there without asking for it. */
 export async function hasGoogle(userId: string): Promise<boolean> {
-  const rows = await (await getDb()).select({ id: account.id }).from(account).where(and(eq(account.userId, userId), eq(account.providerId, "google")));
-  return rows.length > 0;
+  return (await permissions(userId, "google")) !== undefined;
 }
 
 /** Whether DressUp can read this service for the signed-in person. */
@@ -51,9 +33,7 @@ export async function googleConnected(app: GoogleApp): Promise<boolean> {
   // Google lets people untick individual permissions, so check what was actually granted.
   const user = await currentUser();
   if (!user) return false;
-  const [row] = await (await getDb()).select({ granted: account.granted }).from(account)
-    .where(and(eq(account.userId, user.id), eq(account.providerId, "google")));
-  return Boolean(row?.granted?.split(" ").includes(GOOGLE_SCOPES[app]));
+  return Boolean((await permissions(user.id, "google"))?.split(" ").includes(GOOGLE_SCOPES[app]));
 }
 
 type Get = <T>(url: string, params: [string, string][]) => Promise<T>;

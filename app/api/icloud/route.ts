@@ -1,7 +1,7 @@
 import { currentUser } from "@/lib/auth";
 import { canUseAi } from "@/lib/env";
 import { canReachICloud, findOrders, ICloudSignInError, readOrders } from "@/lib/icloud";
-import { readICloud, unread } from "@/lib/importer";
+import { readOpened, unread } from "@/lib/importer";
 import { noteTry, triesOf } from "@/lib/limit";
 import type { ImportResult } from "@/lib/mail";
 import { appPassword, isMailRef, MAIL_BATCH, type MailRef } from "@/lib/orders";
@@ -40,7 +40,7 @@ export async function POST(request: Request) {
     // A repeat of a request that was cut off has nothing left to do.
     const fresh = new Set(await unread(user.id, body.emails.map((e) => e.key)));
     const todo = body.emails.filter((e) => fresh.has(e.key));
-    const result = todo.length ? await readICloud(user.id, await readOrders(email, password, todo)) : { found: 0, returned: 0, failed: 0, checked: 0 };
+    const result = todo.length ? await readOpened(user.id, await readOrders(email, password, todo)) : { found: 0, returned: 0, failed: 0, checked: 0 };
     return reply("error" in result ? result : { ...result, checked: body.emails.length }, "error" in result ? 503 : 200);
   } catch (error) {
     if (error instanceof ICloudSignInError) {

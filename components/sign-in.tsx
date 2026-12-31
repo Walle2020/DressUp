@@ -4,11 +4,11 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useId, useRef, useState, useTransition } from "react";
 import { loadSample, sendCode } from "@/app/actions";
-import { GoogleButton } from "@/components/client";
+import { GoogleButton, MicrosoftButton } from "@/components/client";
 import { authClient } from "@/lib/auth-client";
 
-/** The email someone shops with decides how they come in: both Gmail and iCloud sign them in and find their orders. */
-export function SignInWays({ google, composio, email, ask, back }: { google: boolean; composio: boolean; email: boolean; ask: string; back?: () => void }) {
+/** The email someone shops with decides how they come in: each of these signs them in and finds their orders. */
+export function SignInWays({ google, microsoft, composio, email, ask, back }: { google: boolean; microsoft: boolean; composio: boolean; email: boolean; ask: string; back?: () => void }) {
   const [other, setOther] = useState(false);
   const label = useId();
   const opened = Boolean(back);
@@ -21,6 +21,7 @@ export function SignInWays({ google, composio, email, ask, back }: { google: boo
       <div className="row">
         {google && <GoogleButton mode="sign-in" composio={composio}>Gmail</GoogleButton>}
         <Link className="button" href="/icloud">iCloud Mail</Link>
+        {microsoft && <MicrosoftButton mode="sign-in">Hotmail or Outlook</MicrosoftButton>}
         {email && <button type="button" className="button" onClick={() => setOther(true)}>Another email</button>}
         {back && <button type="button" className="link" onClick={back}>Back</button>}
       </div>
@@ -29,7 +30,7 @@ export function SignInWays({ google, composio, email, ask, back }: { google: boo
 }
 
 /** The landing page's ways in: their own wardrobe first, the example second. Which email comes after that. */
-export function SignIn({ google, composio, email, guest, example }: { google: boolean; composio: boolean; email: boolean; guest: boolean; example: boolean }) {
+export function SignIn({ google, microsoft, composio, email, guest, example }: { google: boolean; microsoft: boolean; composio: boolean; email: boolean; guest: boolean; example: boolean }) {
   const router = useRouter();
   const [open, setOpen] = useState(false);
   const [error, setError] = useState<string>();
@@ -45,7 +46,7 @@ export function SignIn({ google, composio, email, guest, example }: { google: bo
   });
   return (
     <div>
-      {open ? <SignInWays google={google} composio={composio} email={email} ask="Where do your order emails go?" back={() => setOpen(false)} /> : (
+      {open ? <SignInWays google={google} microsoft={microsoft} composio={composio} email={email} ask="Where do your order emails go?" back={() => setOpen(false)} /> : (
         <div className="row">
           <button type="button" className="button" onClick={() => setOpen(true)}>Build my wardrobe</button>
           {example && <button type="button" className="link" onClick={trySample} disabled={pending} aria-busy={pending}>See an example</button>}
